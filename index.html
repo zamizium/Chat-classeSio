@@ -31,7 +31,11 @@
     background: var(--panel);
   }
   header h1 { font-size: 17px; margin: 0; flex: 1; white-space: nowrap; }
-  .tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+  .tools { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; margin-left: auto; }
+  .pill.live::after {
+    content: ''; display: inline-block; width: 8px; height: 8px; margin-left: 6px;
+    border-radius: 50%; background: #e03131; box-shadow: 0 0 0 3px rgba(224, 49, 49, .25);
+  }
   #status { font-size: 13px; color: var(--muted); }
   #status.off { color: #c0392b; }
   #pseudo {
@@ -148,6 +152,41 @@
     background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
   }
   .plain:hover { background: var(--line); }
+  /* page vidéo (plein écran, par-dessus le chat) */
+  #videoPage {
+    position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column;
+    background: #0e1320; color: #fff; overflow-y: auto;
+  }
+  #videoPage[hidden] { display: none; }
+  .vhead { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
+  .vhead strong { font-size: 17px; }
+  #videoBy { flex: 1; font-size: 13px; color: #aab3c8; }
+  #vcol {
+    width: min(100%, 980px); margin: 0 auto; padding: 0 16px 16px;
+    display: flex; flex-direction: column; gap: 10px; background: #0e1320;
+  }
+  #vcol:fullscreen { width: 100%; max-width: none; justify-content: center; padding: 16px; }
+  #stage { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 12px; overflow: hidden; }
+  #yt, #stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  #shield { position: absolute; inset: 0; z-index: 1; } /* empêche de cliquer directement dans YouTube */
+  #vmsg {
+    position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center;
+    padding: 20px; text-align: center; color: #d5dbea; background: rgba(14, 19, 32, .85);
+  }
+  #vmsg[hidden], #joinBtn[hidden] { display: none; }
+  #joinBtn { position: absolute; z-index: 3; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 12px 22px; font-size: 16px; }
+  .vctrl { display: flex; align-items: center; gap: 10px; }
+  .vctrl input[type=range] { flex: 1; min-width: 0; accent-color: var(--me); }
+  #vol { flex: none !important; width: 80px; }
+  #vtime { min-width: 96px; font-size: 13px; text-align: right; color: #aab3c8; font-variant-numeric: tabular-nums; }
+  #videoPage .plain { color: #fff; background: #1d2640; border-color: #2c3a63; }
+  #videoPage .plain:hover { background: #2c3a63; }
+  #videoForm { display: flex; flex-wrap: wrap; gap: 8px; border: 0; padding: 0; background: none; }
+  #videoUrl {
+    flex: 1; min-width: 200px; padding: 10px 14px; font: inherit; color: #fff;
+    background: #1d2640; border: 1px solid #2c3a63; border-radius: 20px;
+  }
+  #videoUrl::placeholder { color: #8892ad; }
   :focus-visible { outline: 2px solid var(--me); outline-offset: 2px; }
 </style>
 </head>
@@ -158,6 +197,7 @@
     <div class="tools">
     <input id="pseudo" maxlength="20" placeholder="Ton pseudo" aria-label="Ton pseudo">
     <button type="button" class="icon pill" id="layoutBtn"></button>
+    <button type="button" class="icon pill" id="videoBtn" title="Regarder une vidéo ensemble">📺 Vidéo</button>
     <button type="button" class="icon" id="bgBtn" title="Changer l'arrière-plan (pour tout le monde)" aria-label="Changer l'arrière-plan">🎨</button>
     <button type="button" class="icon" id="clearBtn" title="Vider le chat (pour tout le monde)" aria-label="Vider le chat">🗑️</button>
     </div>
@@ -193,6 +233,36 @@
     <input id="text" maxlength="500" placeholder="Écris un message…" aria-label="Message">
     <button type="submit" id="sendBtn">Envoyer</button>
   </form>
+
+<div id="videoPage" hidden>
+    <div class="vhead">
+      <button type="button" class="plain" id="videoBack">← Retour au chat</button>
+      <strong>📺 Vidéo en direct</strong>
+      <span id="videoBy"></span>
+    </div>
+    <div id="vcol">
+      <div id="stage">
+        <div id="yt"></div>
+        <div id="shield"></div>
+        <div id="vmsg">Aucune vidéo pour l’instant. Colle un lien YouTube ci-dessous.</div>
+        <button type="button" id="joinBtn" hidden>▶ Rejoindre le direct</button>
+      </div>
+      <div class="vctrl">
+        <button type="button" class="plain" id="vplay" aria-label="Lecture / pause">▶</button>
+        <input type="range" id="vseek" min="0" max="1000" value="0" aria-label="Position dans la vidéo">
+        <span id="vtime">0:00 / 0:00</span>
+        <input type="range" id="vol" min="0" max="100" value="80" aria-label="Volume (juste pour toi)" title="Volume (juste pour toi)">
+        <button type="button" class="plain" id="vfull" aria-label="Plein écran" title="Plein écran">⛶</button>
+      </div>
+    </div>
+    <div style="width:min(100%,980px);margin:0 auto;padding:0 16px 24px">
+      <form id="videoForm" autocomplete="off">
+        <input id="videoUrl" placeholder="Colle un lien YouTube…" aria-label="Lien YouTube">
+        <button type="submit">Lancer pour tous</button>
+        <button type="button" class="plain" id="videoStop">Arrêter</button>
+      </form>
+    </div>
+  </div>
 
 <script>
   const list = document.getElementById('list');
@@ -497,6 +567,187 @@
   }
   document.getElementById('clearBtn').addEventListener('click', clearChat);
 
+  // ---------- Vidéo regardée ensemble (YouTube, lecture synchronisée par le serveur) ----------
+  const videoBtn = document.getElementById('videoBtn');
+  const videoPage = document.getElementById('videoPage');
+  const vmsg = document.getElementById('vmsg');
+  const joinBtn = document.getElementById('joinBtn');
+  const vplay = document.getElementById('vplay');
+  const vseek = document.getElementById('vseek');
+  const vtime = document.getElementById('vtime');
+  const vol = document.getElementById('vol');
+  let player = null;
+  let playerReady = false;
+  let currentVideoId = '';
+  let vs = null;          // dernier état reçu du serveur : { id, playing, position, by, recvAt }
+  let seeking = false;
+
+  function expected() {
+    if (!vs) return 0;
+    return vs.playing ? vs.position + (Date.now() - vs.recvAt) / 1000 : vs.position;
+  }
+  function showMsg(text) { vmsg.textContent = text; vmsg.hidden = false; }
+  function fmt(sec) {
+    sec = Math.max(0, Math.floor(sec || 0));
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), r = sec % 60;
+    return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(r).padStart(2, '0');
+  }
+
+  async function sendVideo(body) {
+    try {
+      const res = await fetch('/video', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: pseudo.value, ...body }),
+      });
+      if (res.status === 400 && body.action === 'load') alert('Lien YouTube non reconnu.');
+      else if (!res.ok && res.status !== 429 && res.status !== 409) alert("L'action n'a pas pu être envoyée.");
+    } catch (err) {
+      alert('Connexion perdue.');
+    }
+  }
+
+  // aligne le lecteur de ce navigateur sur l'état du serveur
+  function syncPlayer() {
+    if (!player || !playerReady) return;
+    if (!vs) {
+      currentVideoId = '';
+      player.stopVideo();
+      joinBtn.hidden = true;
+      showMsg('Aucune vidéo pour l’instant. Colle un lien YouTube ci-dessous.');
+      return;
+    }
+    const pos = expected();
+    if (vs.id !== currentVideoId) {
+      currentVideoId = vs.id;
+      vmsg.hidden = true;
+      if (vs.playing) player.loadVideoById({ videoId: vs.id, startSeconds: pos });
+      else player.cueVideoById({ videoId: vs.id, startSeconds: vs.position });
+    } else if (vs.playing) {
+      if (Math.abs(player.getCurrentTime() - pos) > 1.2) player.seekTo(pos, true);
+      if (player.getPlayerState() !== 1) player.playVideo();
+    } else {
+      player.pauseVideo();
+      player.seekTo(vs.position, true);
+    }
+    if (vs.playing) setTimeout(checkStarted, 2000);
+  }
+
+  // si le navigateur a bloqué le lancement automatique, on propose un bouton
+  function checkStarted() {
+    if (!player || !playerReady || !vs || !vs.playing) { joinBtn.hidden = true; return; }
+    const st = player.getPlayerState();
+    joinBtn.hidden = st === 1 || st === 3;
+  }
+  joinBtn.addEventListener('click', () => {
+    if (!player || !vs) return;
+    player.seekTo(expected(), true);
+    player.playVideo();
+    joinBtn.hidden = true;
+  });
+
+  let ytPromise = null;
+  function loadYouTubeApi() {
+    if (ytPromise) return ytPromise;
+    ytPromise = new Promise((resolve, reject) => {
+      if (window.YT && window.YT.Player) return resolve();
+      window.onYouTubeIframeAPIReady = resolve;
+      const tag = document.createElement('script');
+      tag.src = 'https://www.youtube.com/iframe_api';
+      tag.onerror = () => { ytPromise = null; reject(new Error('bloqué')); };
+      document.head.append(tag);
+    });
+    return ytPromise;
+  }
+
+  function createPlayer() {
+    player = new YT.Player('yt', {
+      width: '100%',
+      height: '100%',
+      playerVars: { controls: 0, disablekb: 1, rel: 0, modestbranding: 1, playsinline: 1, fs: 0, iv_load_policy: 3 },
+      events: {
+        onReady: () => {
+          playerReady = true;
+          player.setVolume(Number(vol.value));
+          syncPlayer();
+        },
+        onStateChange: (e) => {
+          if (e.data === 0 && vs && vs.playing) {
+            sendVideo({ action: 'ended', id: currentVideoId, position: player.getDuration() });
+          }
+          checkStarted();
+        },
+        onError: () => showMsg('Cette vidéo ne peut pas être lue ici (privée, ou intégration interdite par son auteur).'),
+      },
+    });
+  }
+
+  function openVideo() {
+    videoPage.hidden = false;
+    if (player) return;
+    showMsg('Chargement du lecteur…');
+    loadYouTubeApi().then(createPlayer).catch(() => showMsg('YouTube est inaccessible depuis ce réseau.'));
+  }
+  function closeVideo() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    videoPage.hidden = true; // la vidéo continue en fond, le son aussi
+  }
+  videoBtn.addEventListener('click', openVideo);
+  document.getElementById('videoBack').addEventListener('click', closeVideo);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !videoPage.hidden && !document.fullscreenElement) closeVideo();
+  });
+
+  // état reçu du serveur
+  function applyVideo(state) {
+    vs = state ? { ...state, recvAt: Date.now() } : null;
+    videoBtn.classList.toggle('live', !!vs);
+    document.getElementById('videoBy').textContent = vs ? 'Lancée par ' + vs.by : '';
+    syncPlayer();
+  }
+
+  // commandes (envoyées au serveur, qui prévient tout le monde)
+  document.getElementById('videoForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const url = document.getElementById('videoUrl').value.trim();
+    if (!url) return;
+    document.getElementById('videoUrl').value = '';
+    sendVideo({ action: 'load', url });
+  });
+  document.getElementById('videoStop').addEventListener('click', () => sendVideo({ action: 'stop' }));
+  vplay.addEventListener('click', () => {
+    if (!vs || !player || !playerReady) return;
+    sendVideo({ action: vs.playing ? 'pause' : 'play', position: player.getCurrentTime() });
+  });
+  vseek.addEventListener('input', () => { seeking = true; });
+  vseek.addEventListener('change', () => {
+    seeking = false;
+    if (!vs || !player || !playerReady) return;
+    sendVideo({ action: 'seek', position: (Number(vseek.value) / 1000) * player.getDuration() });
+  });
+  vol.addEventListener('input', () => { if (player && playerReady) player.setVolume(Number(vol.value)); });
+  document.getElementById('vfull').addEventListener('click', () => {
+    const box = document.getElementById('vcol');
+    if (document.fullscreenElement) document.exitFullscreen();
+    else box.requestFullscreen();
+  });
+
+  // barre de progression + correction des décalages (toutes les 0,5 s)
+  setInterval(() => {
+    if (!player || !playerReady) return;
+    vplay.textContent = vs && vs.playing ? '⏸' : '▶';
+    const dur = player.getDuration() || 0;
+    const cur = player.getCurrentTime() || 0;
+    if (!seeking && dur) vseek.value = Math.round((cur / dur) * 1000);
+    vtime.textContent = fmt(cur) + ' / ' + fmt(dur);
+  }, 500);
+  setInterval(() => {
+    // si on a pris plus de 2 s de retard ou d'avance sur les autres, on se recale
+    if (!player || !playerReady || !vs || !vs.playing || player.getPlayerState() !== 1) return;
+    const target = expected();
+    if (Math.abs(player.getCurrentTime() - target) > 2) player.seekTo(target, true);
+  }, 4000);
+
   // ---------- Réponses ----------
   const replybar = document.getElementById('replybar');
   const replyText = document.getElementById('replyText');
@@ -680,6 +931,7 @@
     list.querySelectorAll('.file[data-file="' + String(id).replace(/[^a-f0-9]/g, '') + '"]').forEach((el) => markGone(el, el.dataset.name));
   });
   es.addEventListener('bg', (e) => applyBackground(JSON.parse(e.data)));
+  es.addEventListener('video', (e) => applyVideo(JSON.parse(e.data)));
   es.addEventListener('clear', () => {
     list.replaceChildren();
     cancelReply();

@@ -23,12 +23,44 @@ const files = new Map();    // id du fichier -> { buf, name, kind, size }
 const clients = new Set();
 const lastSend = new Map(); // anti-spam par IP
 let nextId = 1;
+let video = null;      // vidéo regardée ensemble : { id, playing, position, at, by } ou null
 let background = null; // fond d'écran commun à tout le monde : null, { type: 'preset', id } ou { type: 'image', value }
 let fileBytes = 0;
 
 function broadcast(event, data) {
   const payload = 'event: ' + event + '\ndata: ' + JSON.stringify(data) + '\n\n';
   for (const res of clients) res.write(payload);
+}
+
+// ---------- Vidéo regardée ensemble (YouTube) ----------
+function parseYouTubeId(input) {
+  const text = String(input || '').trim().slice(0, 300);
+  if (/^[A-Za-z0-9_-]{11}$/.test(text)) return text;
+  let u;
+  try {
+    u = new URL(/^https?:\/\//i.test(text) ? text : 'https://' + text);
+  } catch {
+    return null;
+  }
+  const host = u.hostname.replace(/^(www|m|music)\./, '');
+  let id = null;
+  if (host === 'youtu.be') {
+    id = u.pathname.slice(1).split('/')[0];
+  } else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+    if (u.pathname === '/watch') id = u.searchParams.get('v');
+    else {
+      const m = /^\/(embed|shorts|live|v)\/([^/?#]+)/.exec(u.pathname);
+      if (m) id = m[2];
+    }
+  }
+  return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+}
+
+// état actuel, avec la position réelle calculée à l'instant présent
+function videoSnapshot() {
+  if (!video) return null;
+  const position = video.playing ? video.position + (Date.now() - video.at) / 1000 : video.position;
+  return { id: video.id, playing: video.playing, position: Math.max(0, position), by: video.by };
 }
 
 // ---------- Fichiers ----------
@@ -142,11 +174,17 @@ function cleanAuthor(data) {
   };
 }
 
-function tooFast(req, kind = 'msg') {
-  const ip = req.socket.remoteAddress + kind; // chaque action a son propre délai
+// derrière Render, l'IP du visiteur est dans X-Forwarded-For (sinon tout le monde aurait la même)
+function clientIp(req) {
+  const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return forwarded || req.socket.remoteAddress;
+}
+
+function tooFast(req, kind = 'msg', gap = 400) {
+  const id = clientIp(req) + kind; // chaque action a son propre délai
   const now = Date.now();
-  const fast = now - (lastSend.get(ip) || 0) < 400;
-  lastSend.set(ip, now);
+  const fast = now - (lastSend.get(id) || 0) < gap;
+  lastSend.set(id, now);
   return fast;
 }
 
@@ -195,6 +233,7 @@ const server = http.createServer((req, res) => {
     clients.add(res);
     res.write('event: history\ndata: ' + JSON.stringify(history) + '\n\n');
     res.write('event: bg\ndata: ' + JSON.stringify(background) + '\n\n');
+    res.write('event: video\ndata: ' + JSON.stringify(videoSnapshot()) + '\n\n');
     broadcast('count', clients.size);
     req.on('close', () => {
       clients.delete(res);
@@ -280,6 +319,53 @@ const server = http.createServer((req, res) => {
         if (m.replyTo && m.replyTo.id === id) m.replyTo = { id, deleted: true };
       }
       broadcast('del', { id });
+      res.writeHead(204);
+      res.end();
+    });
+    return;
+  }
+
+  // vidéo regardée ensemble : lancer, pause, lecture, avancer, arrêter
+  if (req.method === 'POST' && url === '/video') {
+    readJson(req, res, (data) => {
+      if (tooFast(req, 'video', 150)) { res.writeHead(429); return res.end(); }
+      const action = String(data.action || '');
+      const by = String(data.name || 'Anonyme').trim().slice(0, 20) || 'Anonyme';
+      const position = Number(data.position);
+      const okPosition = Number.isFinite(position) && position >= 0 && position < 100000;
+      const now = Date.now();
+
+      if (action === 'load') {
+        const id = parseYouTubeId(data.url);
+        if (!id) { res.writeHead(400); return res.end(); }
+        video = { id, playing: true, position: 0, at: now, by };
+      } else if (action === 'stop') {
+        video = null;
+      } else if (!video) {
+        res.writeHead(409); // aucune vidéo en cours
+        return res.end();
+      } else if (action === 'play' && okPosition) {
+        video.playing = true;
+        video.position = position;
+        video.at = now;
+      } else if (action === 'pause' && okPosition) {
+        video.playing = false;
+        video.position = position;
+        video.at = now;
+      } else if (action === 'seek' && okPosition) {
+        video.position = position;
+        video.at = now;
+      } else if (action === 'ended') {
+        // plusieurs navigateurs peuvent le signaler : on ne le prend en compte qu'une fois
+        if (video.id !== String(data.id) || !video.playing) { res.writeHead(204); return res.end(); }
+        video.playing = false;
+        video.position = okPosition ? position : 0;
+        video.at = now;
+      } else {
+        res.writeHead(400);
+        return res.end();
+      }
+      broadcast('video', videoSnapshot());
       res.writeHead(204);
       res.end();
     });
