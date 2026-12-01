@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat de classe</title>
+<style>
+  :root {
+    --bg: #eef1f6;
+    --panel: #ffffff;
+    --ink: #1b2433;
+    --muted: #6b7690;
+    --me: #2f4bff;
+    --line: #d9deea;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: "Segoe UI", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+    max-width: 720px;
+    margin: 0 auto;
+  }
+  header {
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 16px; border-bottom: 1px solid var(--line);
+    background: var(--panel);
+  }
+  header h1 { font-size: 17px; margin: 0; flex: 1; }
+  #status { font-size: 13px; color: var(--muted); }
+  #status.off { color: #c0392b; }
+  #pseudo {
+    width: 130px; padding: 6px 10px; font: inherit; font-size: 14px;
+    border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink);
+  }
+  #list {
+    flex: 1; overflow-y: auto; padding: 16px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .empty { margin: auto; color: var(--muted); font-size: 14px; }
+  .msg {
+    max-width: 80%; padding: 8px 12px; border-radius: 14px;
+    background: var(--panel); border: 1px solid var(--line);
+    align-self: flex-start; overflow-wrap: anywhere;
+  }
+  .msg.me { align-self: flex-end; background: var(--me); border-color: var(--me); color: #fff; }
+  .meta { font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+  .msg.me .meta { color: #c9d1ff; }
+  .text { margin: 0; white-space: pre-wrap; line-height: 1.35; }
+  form {
+    display: flex; gap: 8px; padding: 12px 16px;
+    border-top: 1px solid var(--line); background: var(--panel);
+  }
+  #text {
+    flex: 1; padding: 10px 14px; font: inherit;
+    border: 1px solid var(--line); border-radius: 20px; background: var(--bg); color: var(--ink);
+  }
+  button {
+    padding: 0 20px; font: inherit; font-weight: 600; color: #fff;
+    background: var(--me); border: 0; border-radius: 20px; cursor: pointer;
+  }
+  button:hover { background: #2239d6; }
+  :focus-visible { outline: 2px solid var(--me); outline-offset: 2px; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Chat de classe</h1>
+    <span id="status" class="off">connexion…</span>
+    <input id="pseudo" maxlength="20" placeholder="Ton pseudo" aria-label="Ton pseudo">
+  </header>
+
+  <main id="list" aria-live="polite">
+    <p class="empty">Aucun message pour l'instant. Lance la discussion.</p>
+  </main>
+
+  <form id="form" autocomplete="off">
+    <input id="text" maxlength="500" placeholder="Écris un message…" aria-label="Message">
+    <button type="submit">Envoyer</button>
+  </form>
+
+<script>
+  const list = document.getElementById('list');
+  const form = document.getElementById('form');
+  const input = document.getElementById('text');
+  const pseudo = document.getElementById('pseudo');
+  const status = document.getElementById('status');
+
+  // identifiant local pour reconnaître mes propres messages
+  let cid = localStorage.getItem('cid');
+  if (!cid) {
+    cid = Math.random().toString(36).slice(2, 12);
+    localStorage.setItem('cid', cid);
+  }
+  pseudo.value = localStorage.getItem('pseudo') || 'Anonyme' + Math.floor(Math.random() * 900 + 100);
+  localStorage.setItem('pseudo', pseudo.value);
+  pseudo.addEventListener('input', () => localStorage.setItem('pseudo', pseudo.value));
+
+  let online = 0;
+  function setStatus(connected) {
+    status.className = connected ? '' : 'off';
+    status.textContent = connected ? online + ' en ligne' : 'reconnexion…';
+  }
+
+  function addMessage(m) {
+    const empty = list.querySelector('.empty');
+    if (empty) empty.remove();
+
+    const box = document.createElement('div');
+    box.className = 'msg' + (m.cid === cid ? ' me' : '');
+
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    const t = new Date(m.ts).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    meta.textContent = (m.cid === cid ? 'Moi' : m.name) + ' · ' + t;
+
+    const p = document.createElement('p');
+    p.className = 'text';
+    p.textContent = m.text; // textContent : pas d'injection HTML
+
+    box.append(meta, p);
+    list.append(box);
+    list.scrollTop = list.scrollHeight;
+  }
+
+  const es = new EventSource('/events');
+  es.onopen = () => setStatus(true);
+  es.onerror = () => setStatus(false);
+  es.addEventListener('history', (e) => {
+    list.replaceChildren();
+    const msgs = JSON.parse(e.data);
+    if (!msgs.length) {
+      const p = document.createElement('p');
+      p.className = 'empty';
+      p.textContent = "Aucun message pour l'instant. Lance la discussion.";
+      list.append(p);
+    }
+    msgs.forEach(addMessage);
+  });
+  es.addEventListener('msg', (e) => addMessage(JSON.parse(e.data)));
+  es.addEventListener('count', (e) => { online = JSON.parse(e.data); setStatus(true); });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = '';
+    await fetch('/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: pseudo.value, text, cid }),
+    });
+    input.focus();
+  });
+</script>
+</body>
+</html>
