@@ -7,6 +7,9 @@ const path = require('path');
 
 const PORT = process.env.PORT || 3000;
 const MAX_HISTORY = 100;
+const MAX_BODY = 700000;      // taille max d'une requête
+const MAX_IMAGE = 500000;     // taille max d'une image (en caractères base64)
+const IMAGE_RE = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
 
 const history = [];
 const clients = new Set();
@@ -48,12 +51,15 @@ const server = http.createServer((req, res) => {
 
   if (req.method === 'POST' && url === '/send') {
     let body = '';
+    let tooBig = false;
     req.on('data', (chunk) => {
+      if (tooBig) return;
       body += chunk;
-      if (body.length > 2000) req.destroy(); // message trop gros
+      if (body.length > MAX_BODY) { tooBig = true; body = ''; }
     });
     req.on('end', () => {
       try {
+        if (tooBig) { res.writeHead(413); return res.end(); }
         const ip = req.socket.remoteAddress;
         const now = Date.now();
         if (now - (lastSend.get(ip) || 0) < 400) { res.writeHead(429); return res.end(); }
@@ -63,9 +69,17 @@ const server = http.createServer((req, res) => {
         const text = String(data.text || '').trim().slice(0, 500);
         const name = String(data.name || 'Anonyme').trim().slice(0, 20) || 'Anonyme';
         const cid = String(data.cid || '').slice(0, 40);
-        if (!text) { res.writeHead(400); return res.end(); }
 
-        const msg = { name, text, cid, ts: now };
+        // image facultative : uniquement du JPEG en base64, taille limitée
+        let image = '';
+        if (data.image) {
+          const img = String(data.image);
+          if (img.length > MAX_IMAGE || !IMAGE_RE.test(img)) { res.writeHead(400); return res.end(); }
+          image = img;
+        }
+        if (!text && !image) { res.writeHead(400); return res.end(); }
+
+        const msg = { name, text, image, cid, ts: now };
         history.push(msg);
         if (history.length > MAX_HISTORY) history.shift();
         broadcast('msg', msg);

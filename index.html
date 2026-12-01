@@ -50,12 +50,27 @@
   .meta { font-size: 12px; color: var(--muted); margin-bottom: 2px; }
   .msg.me .meta { color: #c9d1ff; }
   .text { margin: 0; white-space: pre-wrap; line-height: 1.35; }
+  .msg img {
+    display: block; max-width: 100%; max-height: 260px;
+    border-radius: 10px; margin-top: 4px; cursor: zoom-in;
+  }
+  .msg img.big { max-height: none; cursor: zoom-out; }
+
+  #preview {
+    display: none; align-items: center; gap: 10px;
+    padding: 8px 16px; border-top: 1px solid var(--line); background: var(--panel);
+  }
+  #preview.on { display: flex; }
+  #preview img { height: 56px; border-radius: 8px; }
+  #preview span { flex: 1; font-size: 13px; color: var(--muted); }
+  #preview button { padding: 4px 10px; background: var(--bg); color: var(--ink); font-weight: 400; }
+
   form {
-    display: flex; gap: 8px; padding: 12px 16px;
+    position: relative; display: flex; gap: 8px; padding: 12px 16px;
     border-top: 1px solid var(--line); background: var(--panel);
   }
   #text {
-    flex: 1; padding: 10px 14px; font: inherit;
+    flex: 1; min-width: 0; padding: 10px 14px; font: inherit;
     border: 1px solid var(--line); border-radius: 20px; background: var(--bg); color: var(--ink);
   }
   button {
@@ -63,6 +78,25 @@
     background: var(--me); border: 0; border-radius: 20px; cursor: pointer;
   }
   button:hover { background: #2239d6; }
+  .icon {
+    width: 40px; padding: 0; font-size: 20px; line-height: 1;
+    background: var(--bg); color: var(--ink); border: 1px solid var(--line);
+  }
+  .icon:hover { background: var(--line); }
+
+  #emojis {
+    display: none; position: absolute; bottom: calc(100% + 4px); left: 16px;
+    width: min(320px, calc(100% - 32px)); padding: 8px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    box-shadow: 0 6px 20px rgba(27, 36, 51, .15);
+    grid-template-columns: repeat(8, 1fr); gap: 2px;
+  }
+  #emojis.on { display: grid; }
+  #emojis button {
+    padding: 4px 0; font-size: 22px; line-height: 1.2;
+    background: transparent; border-radius: 8px;
+  }
+  #emojis button:hover { background: var(--bg); }
   :focus-visible { outline: 2px solid var(--me); outline-offset: 2px; }
 </style>
 </head>
@@ -77,7 +111,17 @@
     <p class="empty">Aucun message pour l'instant. Lance la discussion.</p>
   </main>
 
+  <div id="preview">
+    <img id="previewImg" alt="Aperçu de l'image">
+    <span>Image prête à envoyer</span>
+    <button type="button" id="removeImg">Retirer</button>
+  </div>
+
   <form id="form" autocomplete="off">
+    <div id="emojis" role="menu"></div>
+    <button type="button" class="icon" id="emojiBtn" title="Emojis" aria-label="Emojis">😊</button>
+    <button type="button" class="icon" id="imgBtn" title="Ajouter une image" aria-label="Ajouter une image">📎</button>
+    <input type="file" id="file" accept="image/*" hidden>
     <input id="text" maxlength="500" placeholder="Écris un message…" aria-label="Message">
     <button type="submit">Envoyer</button>
   </form>
@@ -88,6 +132,13 @@
   const input = document.getElementById('text');
   const pseudo = document.getElementById('pseudo');
   const status = document.getElementById('status');
+  const emojiBox = document.getElementById('emojis');
+  const emojiBtn = document.getElementById('emojiBtn');
+  const imgBtn = document.getElementById('imgBtn');
+  const fileInput = document.getElementById('file');
+  const preview = document.getElementById('preview');
+  const previewImg = document.getElementById('previewImg');
+  const JPEG_PREFIX = 'data:image/jpeg;base64,';
 
   // identifiant local pour reconnaître mes propres messages
   let cid = localStorage.getItem('cid');
@@ -105,6 +156,99 @@
     status.textContent = connected ? online + ' en ligne' : 'reconnexion…';
   }
 
+  // ---------- Emojis ----------
+  const EMOJIS = ('😀 😂 🤣 😊 😍 😘 😎 🤔 😅 😭 😡 🥳 😴 🤯 😬 🙄 ' +
+    '👍 👎 👏 🙌 🙏 💪 👀 🔥 ❤️ 💔 ✨ 🎉 💯 ✅ ❌ ⚠️ ' +
+    '💻 🖥️ ⌨️ 🖱️ 🐛 🔒 🌐 📡 📚 📝 ✏️ 📅 ⏰ ☕ 🍕 🍔 ' +
+    '🎮 🎧 🎵 ⚽ 🏀 🚀 💡 🤝 😱 🥲 😤 🤡 💀 👻 🙈 🤷').split(' ');
+
+  EMOJIS.forEach((emoji) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = emoji;
+    b.addEventListener('click', () => {
+      input.setRangeText(emoji, input.selectionStart, input.selectionEnd, 'end');
+      input.focus();
+    });
+    emojiBox.append(b);
+  });
+
+  emojiBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    emojiBox.classList.toggle('on');
+  });
+  document.addEventListener('click', (e) => {
+    if (!emojiBox.contains(e.target)) emojiBox.classList.remove('on');
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') emojiBox.classList.remove('on');
+  });
+
+  // ---------- Images ----------
+  let pendingImage = '';
+
+  // réduit l'image (900 px max) et la convertit en JPEG léger
+  function compress(file) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        const scale = Math.min(1, 900 / Math.max(img.width, img.height));
+        const w = Math.round(img.width * scale);
+        const h = Math.round(img.height * scale);
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        let q = 0.75;
+        let out = canvas.toDataURL('image/jpeg', q);
+        while (out.length > 480000 && q > 0.3) {
+          q -= 0.1;
+          out = canvas.toDataURL('image/jpeg', q);
+        }
+        out.length > 480000 ? reject(new Error('trop lourde')) : resolve(out);
+      };
+      img.onerror = () => reject(new Error('illisible'));
+      img.src = url;
+    });
+  }
+
+  async function setImage(file) {
+    if (!file || !file.type.startsWith('image/')) return;
+    try {
+      pendingImage = await compress(file);
+      previewImg.src = pendingImage;
+      preview.classList.add('on');
+    } catch (err) {
+      alert("Impossible d'utiliser cette image (" + err.message + ").");
+    }
+  }
+
+  function clearImage() {
+    pendingImage = '';
+    previewImg.removeAttribute('src');
+    preview.classList.remove('on');
+    fileInput.value = '';
+  }
+
+  imgBtn.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => setImage(fileInput.files[0]));
+  document.getElementById('removeImg').addEventListener('click', clearImage);
+
+  // coller une image avec Ctrl+V
+  input.addEventListener('paste', (e) => {
+    const item = [...(e.clipboardData ? e.clipboardData.items : [])].find((i) => i.type.startsWith('image/'));
+    if (item) {
+      e.preventDefault();
+      setImage(item.getAsFile());
+    }
+  });
+
+  // ---------- Messages ----------
   function addMessage(m) {
     const empty = list.querySelector('.empty');
     if (empty) empty.remove();
@@ -116,12 +260,24 @@
     meta.className = 'meta';
     const t = new Date(m.ts).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
     meta.textContent = (m.cid === cid ? 'Moi' : m.name) + ' · ' + t;
+    box.append(meta);
 
-    const p = document.createElement('p');
-    p.className = 'text';
-    p.textContent = m.text; // textContent : pas d'injection HTML
+    if (m.text) {
+      const p = document.createElement('p');
+      p.className = 'text';
+      p.textContent = m.text; // textContent : pas d'injection HTML
+      box.append(p);
+    }
 
-    box.append(meta, p);
+    if (typeof m.image === 'string' && m.image.startsWith(JPEG_PREFIX)) {
+      const img = document.createElement('img');
+      img.alt = 'Image envoyée par ' + m.name;
+      img.src = m.image;
+      img.addEventListener('click', () => img.classList.toggle('big'));
+      img.addEventListener('load', () => { list.scrollTop = list.scrollHeight; });
+      box.append(img);
+    }
+
     list.append(box);
     list.scrollTop = list.scrollHeight;
   }
@@ -146,13 +302,21 @@
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const text = input.value.trim();
-    if (!text) return;
+    if (!text && !pendingImage) return;
+    const image = pendingImage;
     input.value = '';
-    await fetch('/send', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: pseudo.value, text, cid }),
-    });
+    clearImage();
+    emojiBox.classList.remove('on');
+    try {
+      const res = await fetch('/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: pseudo.value, text, image, cid }),
+      });
+      if (!res.ok && res.status !== 429) alert("Message non envoyé (image trop lourde ?).");
+    } catch (err) {
+      alert('Message non envoyé : connexion perdue.');
+    }
     input.focus();
   });
 </script>
