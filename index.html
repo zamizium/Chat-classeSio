@@ -26,11 +26,12 @@
     margin: 0 auto;
   }
   header {
-    position: relative; display: flex; align-items: center; gap: 12px;
+    position: relative; flex-wrap: wrap; display: flex; align-items: center; gap: 12px;
     padding: 14px 16px; border-bottom: 1px solid var(--line);
     background: var(--panel);
   }
-  header h1 { font-size: 17px; margin: 0; flex: 1; }
+  header h1 { font-size: 17px; margin: 0; flex: 1; white-space: nowrap; }
+  .tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
   #status { font-size: 13px; color: var(--muted); }
   #status.off { color: #c0392b; }
   #pseudo {
@@ -125,7 +126,12 @@
     background: transparent; border-radius: 8px;
   }
   #emojis button:hover { background: var(--bg); }
-  #bgBtn { height: 36px; flex-shrink: 0; }
+  header .icon { height: 36px; flex-shrink: 0; }
+  .pill { width: auto; padding: 0 12px; font-size: 13px; font-weight: 600; }
+  html.wide body { max-width: none; }
+  html.wide #list { padding: 16px 28px; }
+  html.wide .msg { max-width: 60%; }
+  html.wide #bgPanel { right: 28px; }
   #bgPanel {
     display: none; position: absolute; top: calc(100% + 4px); right: 16px; z-index: 5;
     width: 270px; padding: 12px; flex-direction: column; gap: 10px;
@@ -149,10 +155,14 @@
   <header>
     <h1>Chat de classe</h1>
     <span id="status" class="off">connexion…</span>
+    <div class="tools">
     <input id="pseudo" maxlength="20" placeholder="Ton pseudo" aria-label="Ton pseudo">
-    <button type="button" class="icon" id="bgBtn" title="Changer l'arrière-plan" aria-label="Changer l'arrière-plan">🎨</button>
+    <button type="button" class="icon pill" id="layoutBtn"></button>
+    <button type="button" class="icon" id="bgBtn" title="Changer l'arrière-plan (pour tout le monde)" aria-label="Changer l'arrière-plan">🎨</button>
+    <button type="button" class="icon" id="clearBtn" title="Vider le chat (pour tout le monde)" aria-label="Vider le chat">🗑️</button>
+    </div>
     <div id="bgPanel" role="menu">
-      <p>Arrière-plan (juste pour toi)</p>
+      <p>Arrière-plan (visible par tout le monde)</p>
       <div id="swatches"></div>
       <button type="button" class="plain" id="bgImport">🖼️ Importer une image</button>
       <button type="button" class="plain" id="bgReset">Réinitialiser</button>
@@ -355,47 +365,69 @@
     }
   });
 
-  // ---------- Arrière-plan (stocké seulement dans ton navigateur) ----------
+  // ---------- Affichage : classique ou paysage (réglage perso, retenu par le navigateur) ----------
+  const layoutBtn = document.getElementById('layoutBtn');
+  const root = document.documentElement;
+  let wide = localStorage.getItem('layout') === 'wide';
+
+  function applyLayout() {
+    root.classList.toggle('wide', wide);
+    layoutBtn.textContent = wide ? '↔ Classique' : '↔ Paysage';
+    layoutBtn.title = wide ? 'Revenir à l’affichage classique' : 'Passer en affichage paysage (plein écran)';
+    list.scrollTop = list.scrollHeight;
+  }
+  layoutBtn.addEventListener('click', () => {
+    wide = !wide;
+    localStorage.setItem('layout', wide ? 'wide' : 'classic');
+    applyLayout();
+  });
+  applyLayout();
+
+  // ---------- Arrière-plan : commun à tout le monde, gardé par le serveur ----------
   const PRESETS = [
-    { name: 'Gris clair', css: '#eef1f6' },
-    { name: 'Rose', css: '#fde7e7' },
-    { name: 'Vert menthe', css: '#e3f4ea' },
-    { name: 'Jaune', css: '#fff4d6' },
-    { name: 'Violet clair', css: '#e6e0f8' },
-    { name: 'Nuit', css: '#1b2433' },
-    { name: 'Violet', css: 'linear-gradient(135deg, #667eea, #764ba2)' },
-    { name: 'Coucher de soleil', css: 'linear-gradient(135deg, #f6d365, #fda085)' },
-    { name: 'Océan', css: 'linear-gradient(135deg, #84fab0, #8fd3f4)' },
-    { name: 'Profondeur', css: 'linear-gradient(135deg, #0f2027, #2c5364)' },
+    { id: 'gris', name: 'Gris clair', css: '#eef1f6' },
+    { id: 'rose', name: 'Rose', css: '#fde7e7' },
+    { id: 'menthe', name: 'Vert menthe', css: '#e3f4ea' },
+    { id: 'jaune', name: 'Jaune', css: '#fff4d6' },
+    { id: 'violet-clair', name: 'Violet clair', css: '#e6e0f8' },
+    { id: 'nuit', name: 'Nuit', css: '#1b2433' },
+    { id: 'violet', name: 'Violet', css: 'linear-gradient(135deg, #667eea, #764ba2)' },
+    { id: 'soleil', name: 'Coucher de soleil', css: 'linear-gradient(135deg, #f6d365, #fda085)' },
+    { id: 'ocean', name: 'Océan', css: 'linear-gradient(135deg, #84fab0, #8fd3f4)' },
+    { id: 'profondeur', name: 'Profondeur', css: 'linear-gradient(135deg, #0f2027, #2c5364)' },
   ];
   const bgBtn = document.getElementById('bgBtn');
   const bgPanel = document.getElementById('bgPanel');
   const swatches = document.getElementById('swatches');
   const bgFile = document.getElementById('bgFile');
-  const root = document.documentElement;
+  localStorage.removeItem('bg'); // ancien réglage perso, remplacé par le fond commun
 
   function applyBackground(bg) {
-    // on n'applique que des valeurs connues (préréglages ou image JPEG)
+    // on n'applique que des préréglages connus ou une image JPEG
+    const preset = bg && bg.type === 'preset' ? PRESETS.find((p) => p.id === bg.id) : null;
     let value = '';
-    if (bg && bg.type === 'css' && PRESETS.some((p) => p.css === bg.value)) {
-      value = bg.value + ' fixed';
+    if (preset) {
+      value = preset.css + ' fixed';
     } else if (bg && bg.type === 'image' && typeof bg.value === 'string' && bg.value.startsWith(JPEG_PREFIX)) {
       value = 'url("' + bg.value + '") center / cover no-repeat fixed';
     }
     root.style.background = value; // vide = fond par défaut
     swatches.querySelectorAll('.swatch').forEach((b) => {
-      b.classList.toggle('on', !!bg && bg.type === 'css' && b.dataset.css === bg.value);
+      b.classList.toggle('on', !!preset && b.dataset.id === preset.id);
     });
   }
 
-  function saveBackground(bg) {
+  async function sendBackground(body) {
     try {
-      if (bg) localStorage.setItem('bg', JSON.stringify(bg));
-      else localStorage.removeItem('bg');
+      const res = await fetch('/background', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok && res.status !== 429) alert("Le fond n'a pas pu être changé.");
     } catch (err) {
-      alert("Impossible d'enregistrer l'arrière-plan (stockage plein ?).");
+      alert("Le fond n'a pas pu être changé : connexion perdue.");
     }
-    applyBackground(bg);
   }
 
   PRESETS.forEach((p) => {
@@ -404,9 +436,9 @@
     b.className = 'swatch';
     b.title = p.name;
     b.setAttribute('aria-label', p.name);
-    b.dataset.css = p.css;
+    b.dataset.id = p.id;
     b.style.background = p.css;
-    b.addEventListener('click', () => saveBackground({ type: 'css', value: p.css }));
+    b.addEventListener('click', () => sendBackground({ preset: p.id }));
     swatches.append(b);
   });
 
@@ -415,13 +447,13 @@
     bgPanel.classList.toggle('on');
   });
   document.getElementById('bgImport').addEventListener('click', () => bgFile.click());
-  document.getElementById('bgReset').addEventListener('click', () => saveBackground(null));
+  document.getElementById('bgReset').addEventListener('click', () => sendBackground({ reset: true }));
   bgFile.addEventListener('change', async () => {
     const file = bgFile.files[0];
     bgFile.value = '';
     if (!file || !file.type.startsWith('image/')) return;
     try {
-      saveBackground({ type: 'image', value: await compress(file, 1600, 1500000) });
+      sendBackground({ image: await compress(file, 1280, 450000) });
     } catch (err) {
       alert("Impossible d'utiliser cette image (" + err.message + ').');
     }
@@ -433,11 +465,37 @@
     if (e.key === 'Escape') bgPanel.classList.remove('on');
   });
 
-  try {
-    applyBackground(JSON.parse(localStorage.getItem('bg')));
-  } catch (err) {
-    applyBackground(null);
+  // ---------- Vider le chat (pour tout le monde) ----------
+  async function clearChat() {
+    if (!confirm('Vider tout le chat pour tout le monde ? Les messages et les fichiers seront supprimés.')) return;
+    let code = sessionStorage.getItem('adminCode') || '';
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await fetch('/clear', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code }),
+        });
+        if (res.status === 403) { // le serveur demande un code admin
+          const typed = prompt('Code admin pour vider le chat :');
+          if (typed === null) return;
+          code = typed;
+          continue;
+        }
+        if (res.ok) {
+          if (code) sessionStorage.setItem('adminCode', code);
+        } else {
+          alert('Impossible de vider le chat.');
+        }
+        return;
+      } catch (err) {
+        alert('Impossible de vider le chat : connexion perdue.');
+        return;
+      }
+    }
+    alert('Code incorrect.');
   }
+  document.getElementById('clearBtn').addEventListener('click', clearChat);
 
   // ---------- Réponses ----------
   const replybar = document.getElementById('replybar');
@@ -620,6 +678,12 @@
   es.addEventListener('filegone', (e) => {
     const { id } = JSON.parse(e.data);
     list.querySelectorAll('.file[data-file="' + String(id).replace(/[^a-f0-9]/g, '') + '"]').forEach((el) => markGone(el, el.dataset.name));
+  });
+  es.addEventListener('bg', (e) => applyBackground(JSON.parse(e.data)));
+  es.addEventListener('clear', () => {
+    list.replaceChildren();
+    cancelReply();
+    showEmpty();
   });
   es.addEventListener('count', (e) => { online = JSON.parse(e.data); setStatus(true); });
 

@@ -13,6 +13,9 @@ const MAX_IMAGE = 500000;              // taille max d'une image (base64)
 const MAX_FILE = 10 * 1024 * 1024;     // taille max d'un PDF / MP3 : 10 Mo
 const MAX_TOTAL = 100 * 1024 * 1024;   // mémoire max pour tous les fichiers : 100 Mo
 const IMAGE_RE = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
+const MAX_BG = 500000;                 // taille max d'une image de fond (base64)
+const PRESET_IDS = ['gris', 'rose', 'menthe', 'jaune', 'violet-clair', 'nuit', 'violet', 'soleil', 'ocean', 'profondeur'];
+const ADMIN_CODE = process.env.ADMIN_CODE || ''; // facultatif : protège le bouton « vider le chat »
 
 const history = [];
 const owners = new Map();   // id du message -> clé secrète de l'auteur (jamais envoyée aux clients)
@@ -20,6 +23,7 @@ const files = new Map();    // id du fichier -> { buf, name, kind, size }
 const clients = new Set();
 const lastSend = new Map(); // anti-spam par IP
 let nextId = 1;
+let background = null; // fond d'écran commun à tout le monde : null, { type: 'preset', id } ou { type: 'image', value }
 let fileBytes = 0;
 
 function broadcast(event, data) {
@@ -138,8 +142,8 @@ function cleanAuthor(data) {
   };
 }
 
-function tooFast(req) {
-  const ip = req.socket.remoteAddress;
+function tooFast(req, kind = 'msg') {
+  const ip = req.socket.remoteAddress + kind; // chaque action a son propre délai
   const now = Date.now();
   const fast = now - (lastSend.get(ip) || 0) < 400;
   lastSend.set(ip, now);
@@ -190,6 +194,7 @@ const server = http.createServer((req, res) => {
     res.write('retry: 2000\n\n');
     clients.add(res);
     res.write('event: history\ndata: ' + JSON.stringify(history) + '\n\n');
+    res.write('event: bg\ndata: ' + JSON.stringify(background) + '\n\n');
     broadcast('count', clients.size);
     req.on('close', () => {
       clients.delete(res);
@@ -275,6 +280,52 @@ const server = http.createServer((req, res) => {
         if (m.replyTo && m.replyTo.id === id) m.replyTo = { id, deleted: true };
       }
       broadcast('del', { id });
+      res.writeHead(204);
+      res.end();
+    });
+    return;
+  }
+
+  // changer le fond d'écran (visible par tout le monde)
+  if (req.method === 'POST' && url === '/background') {
+    readJson(req, res, (data) => {
+      if (tooFast(req, 'bg')) { res.writeHead(429); return res.end(); }
+      let bg = null;
+      if (data.preset) {
+        if (!PRESET_IDS.includes(String(data.preset))) { res.writeHead(400); return res.end(); }
+        bg = { type: 'preset', id: String(data.preset) };
+      } else if (data.image) {
+        const img = String(data.image);
+        if (img.length > MAX_BG || !IMAGE_RE.test(img)) { res.writeHead(400); return res.end(); }
+        bg = { type: 'image', value: img };
+      } else if (!data.reset) {
+        res.writeHead(400);
+        return res.end();
+      }
+      background = bg;
+      broadcast('bg', background);
+      res.writeHead(204);
+      res.end();
+    });
+    return;
+  }
+
+  // vider le chat pour tout le monde (avec un code si ADMIN_CODE est défini)
+  if (req.method === 'POST' && url === '/clear') {
+    readJson(req, res, (data) => {
+      if (ADMIN_CODE) {
+        const given = Buffer.from(String(data.code || ''));
+        const expected = Buffer.from(ADMIN_CODE);
+        if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
+          res.writeHead(403);
+          return res.end();
+        }
+      }
+      history.length = 0;
+      owners.clear();
+      files.clear();
+      fileBytes = 0;
+      broadcast('clear', {});
       res.writeHead(204);
       res.end();
     });
