@@ -247,6 +247,62 @@
   .disc.p1 { background: var(--p1); }
   .disc.win { box-shadow: 0 0 0 3px #fff; }
   #pongCanvas { display: block; width: 100%; aspect-ratio: 8 / 5; background: #0b1020; border-radius: 14px; touch-action: none; cursor: none; }
+  /* messages privés */
+  .badge {
+    display: inline-block; min-width: 18px; margin-left: 6px; padding: 1px 6px;
+    font-size: 11px; font-weight: 700; line-height: 16px; text-align: center;
+    color: #fff; background: #e03131; border-radius: 999px;
+  }
+  .badge[hidden] { display: none; }
+  #dmPage { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; background: var(--bg); }
+  #dmPage[hidden] { display: none; }
+  .dhead { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .dhead strong { font-size: 17px; }
+  .dbody {
+    flex: 1; min-height: 0; width: min(100%, 980px); margin: 0 auto; display: grid;
+    grid-template-columns: 280px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
+    background: var(--panel); border-left: 1px solid var(--line); border-right: 1px solid var(--line);
+  }
+  #dmSide { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); }
+  #dmSearch {
+    margin: 12px 12px 4px; padding: 8px 14px; font: inherit; font-size: 14px;
+    border: 1px solid var(--line); border-radius: 20px; background: var(--bg); color: var(--ink);
+  }
+  #dmContacts { flex: 1; overflow-y: auto; padding: 4px 8px 12px; }
+  .dgroup { margin: 12px 8px 4px; font-size: 12px; color: var(--muted); }
+  .dnote { margin: 16px 8px; font-size: 13px; color: var(--muted); }
+  .contact {
+    display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; text-align: left;
+    font-weight: 400; color: var(--ink); background: transparent; border-radius: 12px;
+  }
+  .contact:hover { background: var(--bg); }
+  .contact.on { background: var(--bg); box-shadow: inset 3px 0 0 var(--me); }
+  .dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #c3c9d8; }
+  .dot.on { background: #2fb344; }
+  .cinfo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .cinfo b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cinfo span { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .contact .badge { flex: none; margin-left: 0; }
+  #dmConv { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  #dmConv.none > :not(#dmNone) { display: none; }
+  #dmConv:not(.none) > #dmNone { display: none; }
+  #dmConvHead { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  #dmConvHead strong { font-size: 16px; }
+  #dmState { font-size: 13px; color: var(--muted); }
+  #dmState.on { color: #2b8a3e; }
+  #dmBackList { display: none; padding: 6px 12px; }
+  #dmMsgs { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+  #dmInput {
+    flex: 1; min-width: 0; padding: 10px 14px; font: inherit;
+    border: 1px solid var(--line); border-radius: 20px; background: var(--bg); color: var(--ink);
+  }
+  @media (max-width: 640px) { /* téléphone : liste OU conversation */
+    .dbody { grid-template-columns: minmax(0, 1fr); border: 0; }
+    #dmSide { border-right: 0; }
+    #dmPage:not(.open) #dmConv { display: none; }
+    #dmPage.open #dmSide { display: none; }
+    #dmBackList { display: inline-block; }
+  }
   :focus-visible { outline: 2px solid var(--me); outline-offset: 2px; }
 </style>
 </head>
@@ -257,6 +313,7 @@
     <div class="tools">
     <input id="pseudo" maxlength="20" placeholder="Ton pseudo" aria-label="Ton pseudo">
     <button type="button" class="icon pill" id="layoutBtn"></button>
+    <button type="button" class="icon pill" id="dmBtn" title="Messages privés" aria-label="Messages privés">💬 Privé<span class="badge" id="dmBadge" hidden></span></button>
     <button type="button" class="icon pill" id="gamesBtn" title="Jeux à deux">🎮 Jeux</button>
     <button type="button" class="icon pill" id="videoBtn" title="Regarder une vidéo ensemble">📺 Vidéo</button>
     <button type="button" class="icon" id="bgBtn" title="Changer l'arrière-plan (pour tout le monde)" aria-label="Changer l'arrière-plan">🎨</button>
@@ -294,6 +351,32 @@
     <input id="text" maxlength="500" placeholder="Écris un message…" aria-label="Message">
     <button type="submit" id="sendBtn">Envoyer</button>
   </form>
+
+<div id="dmPage" hidden>
+    <div class="dhead">
+      <button type="button" class="plain" id="dmClose">← Retour au chat</button>
+      <strong>💬 Messages privés</strong>
+    </div>
+    <div class="dbody">
+      <aside id="dmSide">
+        <input id="dmSearch" type="search" placeholder="Chercher quelqu'un…" aria-label="Chercher quelqu'un" autocomplete="off">
+        <div id="dmContacts"></div>
+      </aside>
+      <section id="dmConv" class="none">
+        <p id="dmNone" class="empty">Choisis quelqu'un dans la liste pour lui écrire. Seuls vous deux verrez la conversation.</p>
+        <div id="dmConvHead">
+          <button type="button" class="plain" id="dmBackList" aria-label="Retour à la liste">←</button>
+          <strong id="dmName"></strong>
+          <span id="dmState"></span>
+        </div>
+        <div id="dmMsgs" aria-live="polite"></div>
+        <form id="dmForm" autocomplete="off">
+          <input id="dmInput" maxlength="500" placeholder="Message privé…" aria-label="Message privé">
+          <button type="submit">Envoyer</button>
+        </form>
+      </section>
+    </div>
+  </div>
 
 <div id="gamesPage" hidden>
     <div class="vhead">
@@ -1228,6 +1311,237 @@
     el.classList.add('flash');
   }
 
+  // ---------- Messages privés (le serveur ne les envoie qu'aux deux personnes concernées) ----------
+  const dmBtn = document.getElementById('dmBtn');
+  const dmBadge = document.getElementById('dmBadge');
+  const dmPage = document.getElementById('dmPage');
+  const dmSearch = document.getElementById('dmSearch');
+  const dmContacts = document.getElementById('dmContacts');
+  const dmConv = document.getElementById('dmConv');
+  const dmName = document.getElementById('dmName');
+  const dmState = document.getElementById('dmState');
+  const dmMsgs = document.getElementById('dmMsgs');
+  const dmForm = document.getElementById('dmForm');
+  const dmInput = document.getElementById('dmInput');
+  const PAGE_TITLE = document.title;
+
+  let onlineUsers = [];    // [{ cid, name }] : les personnes connectées (moi compris)
+  const convs = new Map(); // cid de l'autre personne -> { cid, name, msgs: [] }
+  let dmPeer = '';         // conversation ouverte ('' = aucune)
+  let dmRead = {};         // cid -> id du dernier message lu (retenu par le navigateur)
+  try { dmRead = JSON.parse(localStorage.getItem('dmRead') || '{}') || {}; } catch (err) { dmRead = {}; }
+
+  const isOnline = (c) => onlineUsers.some((u) => u.cid === c);
+  const dmVisible = () => !dmPage.hidden;
+  const peerOf = (m) => (m.from.cid === cid ? m.to : m.from);
+  const lastMsg = (conv) => conv.msgs[conv.msgs.length - 1] || null;
+  const unreadOf = (conv) => conv.msgs.filter((m) => m.from.cid !== cid && m.id > (dmRead[conv.cid] || 0)).length;
+
+  // se présenter au serveur : pseudo + identité (sans ça, on n'apparaît pas dans la liste et on ne reçoit rien)
+  async function hello(sync, tries = 3) {
+    for (let i = 0; i < tries; i++) {
+      try {
+        const res = await fetch('/hello', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sid, cid, key, name: pseudo.value, sync: !!sync }),
+        });
+        if (res.status !== 429) return res.ok;
+      } catch (err) {
+        return false;
+      }
+      await new Promise((r) => setTimeout(r, 400)); // trop rapide : on réessaie
+    }
+    return false;
+  }
+  let helloTimer = 0;
+  pseudo.addEventListener('input', () => { // pseudo changé : les autres voient le nouveau nom
+    clearTimeout(helloTimer);
+    helloTimer = setTimeout(() => hello(false), 600);
+  });
+
+  function ensureConv(c, name) {
+    let conv = convs.get(c);
+    if (!conv) {
+      conv = { cid: c, name: name || 'Anonyme', msgs: [] };
+      convs.set(c, conv);
+    } else if (name) {
+      conv.name = name;
+    }
+    return conv;
+  }
+
+  function addDm(m) {
+    const other = peerOf(m);
+    const conv = ensureConv(other.cid, other.name);
+    if (!conv.msgs.some((x) => x.id === m.id)) conv.msgs.push(m);
+  }
+
+  function markRead(c) {
+    const conv = convs.get(c);
+    const last = conv && lastMsg(conv);
+    if (!last || dmRead[c] === last.id) return;
+    dmRead[c] = last.id;
+    try { localStorage.setItem('dmRead', JSON.stringify(dmRead)); } catch (err) { /* stockage indisponible : pas grave */ }
+  }
+
+  function updateBadge() {
+    let n = 0;
+    convs.forEach((conv) => { n += unreadOf(conv); });
+    dmBadge.hidden = !n;
+    dmBadge.textContent = n > 99 ? '99+' : String(n);
+    dmBtn.setAttribute('aria-label', n ? 'Messages privés, ' + n + ' non lus' : 'Messages privés');
+    document.title = n ? '(' + n + ') ' + PAGE_TITLE : PAGE_TITLE;
+  }
+
+  function contactRow(r) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'contact' + (r.cid === dmPeer ? ' on' : '');
+    const dot = document.createElement('span');
+    dot.className = 'dot' + (isOnline(r.cid) ? ' on' : '');
+    const info = document.createElement('div');
+    info.className = 'cinfo';
+    const name = document.createElement('b');
+    name.textContent = r.name;
+    const sub = document.createElement('span');
+    const last = r.conv && lastMsg(r.conv);
+    sub.textContent = last ? (last.from.cid === cid ? 'Toi : ' : '') + last.text : (isOnline(r.cid) ? 'En ligne' : 'Hors ligne');
+    info.append(name, sub);
+    b.append(dot, info);
+    const n = r.conv ? unreadOf(r.conv) : 0;
+    if (n) {
+      const badge = document.createElement('span');
+      badge.className = 'badge';
+      badge.textContent = n > 99 ? '99+' : String(n);
+      b.append(badge);
+    }
+    b.addEventListener('click', () => openConv(r.cid, r.name));
+    return b;
+  }
+
+  function renderContacts() {
+    const q = dmSearch.value.trim().toLowerCase();
+    const rows = new Map();
+    convs.forEach((conv, c) => rows.set(c, { cid: c, name: conv.name, conv }));
+    onlineUsers.forEach((u) => { if (u.cid !== cid && !rows.has(u.cid)) rows.set(u.cid, { cid: u.cid, name: u.name, conv: null }); });
+    const shown = [...rows.values()].filter((r) => !q || r.name.toLowerCase().includes(q));
+    const lastTs = (r) => { const m = r.conv && lastMsg(r.conv); return m ? m.ts : 0; };
+    const talked = shown.filter((r) => lastTs(r)).sort((a, b) => lastTs(b) - lastTs(a));
+    const fresh = shown.filter((r) => !lastTs(r) && isOnline(r.cid)).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+
+    dmContacts.replaceChildren();
+    const group = (label, items) => {
+      if (!items.length) return;
+      const h = document.createElement('p');
+      h.className = 'dgroup';
+      h.textContent = label;
+      dmContacts.append(h, ...items.map(contactRow));
+    };
+    group('Conversations', talked);
+    group('En ligne', fresh);
+    if (!talked.length && !fresh.length) {
+      const p = document.createElement('p');
+      p.className = 'dnote';
+      p.textContent = q ? 'Personne ne correspond à cette recherche.' : "Personne d'autre n'est en ligne pour l'instant.";
+      dmContacts.append(p);
+    }
+  }
+
+  function renderThread(forceScroll) {
+    dmConv.classList.toggle('none', !dmPeer);
+    if (!dmPeer) return;
+    const conv = ensureConv(dmPeer);
+    dmName.textContent = conv.name;
+    dmState.textContent = isOnline(dmPeer) ? 'en ligne' : 'hors ligne';
+    dmState.className = isOnline(dmPeer) ? 'on' : '';
+
+    const nearBottom = dmMsgs.scrollHeight - dmMsgs.scrollTop - dmMsgs.clientHeight < 80;
+    const before = dmMsgs.scrollTop;
+    dmMsgs.replaceChildren();
+    if (!conv.msgs.length) {
+      const p = document.createElement('p');
+      p.className = 'empty';
+      p.textContent = 'Aucun message. Écris à ' + conv.name + ' : seuls vous deux verrez cette conversation.';
+      dmMsgs.append(p);
+    }
+    conv.msgs.forEach((m) => {
+      const mine = m.from.cid === cid;
+      const box = document.createElement('div');
+      box.className = 'msg' + (mine ? ' me' : '');
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      const t = new Date(m.ts).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+      meta.textContent = (mine ? 'Moi' : m.from.name) + ' · ' + t;
+      const p = document.createElement('p');
+      p.className = 'text';
+      p.textContent = m.text; // textContent : pas d'injection HTML
+      box.append(meta, p);
+      dmMsgs.append(box);
+    });
+    dmMsgs.scrollTop = forceScroll || nearBottom ? dmMsgs.scrollHeight : before;
+  }
+
+  // remet tout à jour (liste, conversation ouverte, pastille de non-lus)
+  function refreshDm(forceScroll) {
+    if (dmVisible() && dmPeer) markRead(dmPeer); // la conversation est sous les yeux : lue
+    renderContacts();
+    renderThread(forceScroll);
+    updateBadge();
+  }
+
+  function openConv(c, name) {
+    dmPeer = c;
+    ensureConv(c, name);
+    dmPage.classList.add('open'); // téléphone : affiche la conversation à la place de la liste
+    refreshDm(true);
+    dmInput.focus();
+  }
+  function openDm(peer) {
+    dmPage.hidden = false;
+    if (peer) openConv(peer.cid, peer.name);
+    else refreshDm(true);
+  }
+  function closeDm() { dmPage.hidden = true; }
+
+  dmBtn.addEventListener('click', () => openDm());
+  document.getElementById('dmClose').addEventListener('click', closeDm);
+  document.getElementById('dmBackList').addEventListener('click', () => {
+    dmPeer = '';
+    dmPage.classList.remove('open');
+    refreshDm();
+  });
+  dmSearch.addEventListener('input', renderContacts);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && dmVisible()) closeDm();
+  });
+
+  function sendDm(to, text) {
+    return fetch('/dm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sid, to, text }),
+    });
+  }
+  dmForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const text = dmInput.value.trim();
+    if (!text || !dmPeer) return;
+    const to = dmPeer;
+    dmInput.value = '';
+    const restore = () => { if (!dmInput.value) dmInput.value = text; }; // on rend le texte si l'envoi échoue
+    try {
+      let res = await sendDm(to, text);
+      if (res.status === 403 && (await hello(true))) res = await sendDm(to, text); // page plus présentée (reconnexion)
+      if (res.status === 404) { restore(); alert('Cette personne est introuvable.'); }
+      else if (!res.ok) { restore(); if (res.status !== 429) alert('Message privé non envoyé.'); }
+    } catch (err) {
+      restore();
+      alert('Message privé non envoyé : connexion perdue.');
+    }
+    dmInput.focus();
+  });
+
   // ---------- Messages ----------
   function showEmpty() {
     if (list.children.length) return;
@@ -1271,6 +1585,15 @@
     reply.textContent = 'Répondre';
     reply.addEventListener('click', () => startReply(m));
     meta.append(info, reply);
+    if (!mine && m.cid) {
+      const priv = document.createElement('button');
+      priv.type = 'button';
+      priv.className = 'link';
+      priv.textContent = 'En privé';
+      priv.title = 'Écrire à ' + m.name + ' en privé';
+      priv.addEventListener('click', () => openDm({ cid: m.cid, name: m.name }));
+      meta.append(priv);
+    }
     if (mine) {
       const del = document.createElement('button');
       del.type = 'button';
@@ -1347,7 +1670,7 @@
   }
 
   const es = new EventSource('/events?sid=' + sid);
-  es.onopen = () => setStatus(true);
+  es.onopen = () => { setStatus(true); hello(true); }; // on se (re)présente au serveur à chaque connexion
   es.addEventListener('open', () => { // connexion rétablie : on se réabonne à sa partie
     if (!room) return;
     gameApi({ action: 'open', id: room.id }).then((r) => {
@@ -1403,6 +1726,23 @@
   es.addEventListener('pong', (e) => {
     const f = JSON.parse(e.data);
     if (room && room.id === f.id) pong = { ...f, at: performance.now() };
+  });
+  es.addEventListener('users', (e) => {
+    onlineUsers = JSON.parse(e.data);
+    onlineUsers.forEach((u) => { if (convs.has(u.cid)) convs.get(u.cid).name = u.name; });
+    refreshDm();
+  });
+  es.addEventListener('dmhistory', (e) => { // mes conversations, renvoyées par le serveur à la connexion
+    const names = new Map([...convs].map(([c, conv]) => [c, conv.name]));
+    convs.clear();
+    JSON.parse(e.data).forEach(addDm);
+    convs.forEach((conv, c) => { if ((dmRead[c] || 0) > (lastMsg(conv) ? lastMsg(conv).id : 0)) dmRead[c] = 0; }); // serveur redémarré
+    if (dmPeer) ensureConv(dmPeer, names.get(dmPeer));
+    refreshDm();
+  });
+  es.addEventListener('dm', (e) => {
+    addDm(JSON.parse(e.data));
+    refreshDm();
   });
   es.addEventListener('clear', () => {
     list.replaceChildren();

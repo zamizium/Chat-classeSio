@@ -27,6 +27,29 @@ let video = null;      // vidéo regardée ensemble : { id, playing, position, a
 let background = null; // fond d'écran commun à tout le monde : null, { type: 'preset', id } ou { type: 'image', value }
 let fileBytes = 0;
 
+// ---------- Messages privés ----------
+// Un message privé n'est JAMAIS diffusé à tout le monde : le serveur l'écrit seulement aux pages
+// de l'expéditeur et du destinataire. L'expéditeur est déduit de la page (sid), pas du corps de la requête.
+const MAX_DM_HISTORY = 100;   // messages gardés par conversation
+const MAX_DM_CONVS = 500;     // conversations gardées en mémoire (les plus anciennes sautent)
+const identities = new Map(); // cid -> { key, name } : la clé secrète est liée au 1er navigateur qui utilise ce cid (anti-usurpation)
+const users = new Map();      // sid (page connectée) -> cid
+const dms = new Map();        // "cidA|cidB" -> [messages privés]
+let nextDmId = 1;
+
+const convKey = (a, b) => [a, b].sort().join('|');
+const nameOfCid = (cid) => (identities.get(cid) || {}).name || 'Anonyme';
+function onlineList() {
+  const seen = new Set();
+  for (const cid of users.values()) seen.add(cid);
+  return [...seen].map((cid) => ({ cid, name: nameOfCid(cid) }));
+}
+function dmHistoryFor(cid) {
+  const out = [];
+  for (const [k, msgs] of dms) if (k.split('|').includes(cid)) out.push(...msgs);
+  return out.sort((a, b) => a.id - b.id);
+}
+
 function broadcast(event, data) {
   const payload = 'event: ' + event + '\ndata: ' + JSON.stringify(data) + '\n\n';
   for (const res of clients) res.write(payload);
@@ -104,6 +127,7 @@ function sendToGame(g, event, data) {
 }
 const pushGame = (g) => sendToGame(g, 'game', publicGame(g));
 const broadcastLobby = () => broadcast('games', lobbyList());
+const broadcastUsers = () => broadcast('users', onlineList());
 
 function closeGame(g) { // table supprimée : on prévient ceux qui la regardaient
   sendToGame(g, 'game', { id: g.id, closed: true });
@@ -229,6 +253,7 @@ setInterval(() => {
 function forgetSid(sid, res) {
   if (sseBySid.get(sid) !== res) return;
   sseBySid.delete(sid);
+  if (users.delete(sid)) broadcastUsers();
   let changed = false;
   for (const g of games.values()) {
     const w = g.watchers.get(sid);
@@ -521,6 +546,7 @@ const server = http.createServer((req, res) => {
     res.write('event: bg\ndata: ' + JSON.stringify(background) + '\n\n');
     res.write('event: video\ndata: ' + JSON.stringify(videoSnapshot()) + '\n\n');
     res.write('event: games\ndata: ' + JSON.stringify(lobbyList()) + '\n\n');
+    res.write('event: users\ndata: ' + JSON.stringify(onlineList()) + '\n\n');
     broadcast('count', clients.size);
     req.on('close', () => {
       clients.delete(res);
@@ -607,6 +633,55 @@ const server = http.createServer((req, res) => {
         if (m.replyTo && m.replyTo.id === id) m.replyTo = { id, deleted: true };
       }
       broadcast('del', { id });
+      res.writeHead(204);
+      res.end();
+    });
+    return;
+  }
+
+  // une page se présente (pseudo + identité) : elle apparaît dans la liste « en ligne » et peut recevoir des messages privés
+  if (req.method === 'POST' && url === '/hello') {
+    readJson(req, res, (data) => {
+      if (tooFast(req, 'hello', 150)) { res.writeHead(429); return res.end(); }
+      const sid = String(data.sid || '');
+      const cid = String(data.cid || '');
+      const key = String(data.key || '');
+      if (!/^[a-z0-9]{6,32}$/.test(sid) || !sseBySid.has(sid)) { res.writeHead(400); return res.end(); }
+      if (!/^[a-z0-9]{6,40}$/.test(cid) || !/^[a-z0-9]{8,64}$/.test(key)) { res.writeHead(400); return res.end(); }
+      const known = identities.get(cid);
+      if (known && known.key !== key) { res.writeHead(403); return res.end(); } // quelqu'un d'autre utilise déjà ce cid
+      const name = String(data.name || 'Anonyme').trim().slice(0, 20) || 'Anonyme';
+      identities.set(cid, { key, name });
+      users.set(sid, cid);
+      broadcastUsers();
+      if (data.sync) writeSid(sid, 'dmhistory', dmHistoryFor(cid)); // à la connexion : on renvoie ses conversations
+      res.writeHead(204);
+      res.end();
+    });
+    return;
+  }
+
+  // message privé : envoyé uniquement à l'expéditeur et au destinataire
+  if (req.method === 'POST' && url === '/dm') {
+    readJson(req, res, (data) => {
+      if (tooFast(req, 'dm', 300)) { res.writeHead(429); return res.end(); }
+      const me = users.get(String(data.sid || ''));
+      if (!me) { res.writeHead(403); return res.end(); }            // page pas (ou plus) présentée : /hello d'abord
+      const to = String(data.to || '').slice(0, 40);
+      const text = String(data.text || '').trim().slice(0, 500);
+      if (!text || to === me) { res.writeHead(400); return res.end(); }
+      if (!identities.has(to)) { res.writeHead(404); return res.end(); } // personne inconnue
+
+      const k = convKey(me, to);
+      const conv = dms.get(k) || [];
+      const msg = { id: nextDmId++, from: { cid: me, name: nameOfCid(me) }, to: { cid: to, name: nameOfCid(to) }, text, ts: Date.now() };
+      conv.push(msg);
+      if (conv.length > MAX_DM_HISTORY) conv.shift();
+      dms.delete(k);
+      dms.set(k, conv); // la conversation la plus récente passe en dernier
+      if (dms.size > MAX_DM_CONVS) dms.delete(dms.keys().next().value);
+
+      for (const [sid, cid] of users) if (cid === me || cid === to) writeSid(sid, 'dm', msg);
       res.writeHead(204);
       res.end();
     });
