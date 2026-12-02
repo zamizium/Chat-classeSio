@@ -63,6 +63,289 @@ function videoSnapshot() {
   return { id: video.id, playing: video.playing, position: Math.max(0, position), by: video.by };
 }
 
+// ---------- Jeux 1 contre 1 (le serveur arbitre tout : impossible de tricher) ----------
+const GAME_TYPES = ['morpion', 'puissance4', 'pong'];
+const MAX_GAMES = 40;
+const games = new Map();      // id -> partie
+const sseBySid = new Map();   // identifiant de page -> connexion SSE (pour écrire aux joueurs et spectateurs)
+let nextGameId = 1;
+const PONG = { W: 800, H: 500, PH: 90, PW: 12, MARGIN: 24, R: 8, WIN: 7, V0: 380, VMAX: 780 };
+const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
+
+function newGame(type, player) {
+  const now = Date.now();
+  return {
+    id: nextGameId++, type, status: 'waiting', players: [player], turn: 0, winner: null, reason: '',
+    winCells: [], board: type === 'morpion' ? Array(9).fill(0) : type === 'puissance4' ? Array(42).fill(0) : [],
+    pong: null, createdAt: now, lastActivity: now, finishedAt: 0, watchers: new Map(), // sid -> { seat } (-1 = spectateur)
+  };
+}
+
+const isActive = (g) => g.status !== 'finished';
+const countSpectators = (g) => [...g.watchers.values()].filter((w) => w.seat < 0).length;
+const lobbyView = (g) => ({ id: g.id, type: g.type, status: g.status, players: g.players.map((p) => ({ name: p.name, cid: p.cid })), spectators: countSpectators(g) });
+const lobbyList = () => [...games.values()].filter(isActive).map(lobbyView);
+const findActiveByKey = (key) => [...games.values()].find((g) => isActive(g) && g.players.some((p) => p.key === key));
+
+function publicGame(g) {
+  return {
+    id: g.id, type: g.type, status: g.status, players: g.players.map((p) => ({ name: p.name, cid: p.cid })),
+    turn: g.turn, winner: g.winner, reason: g.reason, winCells: g.winCells, board: g.board,
+    spectators: countSpectators(g), score: g.pong ? g.pong.score : null,
+  };
+}
+
+function writeSid(sid, event, data) {
+  const res = sseBySid.get(sid);
+  if (res) res.write('event: ' + event + '\ndata: ' + JSON.stringify(data) + '\n\n');
+}
+function sendToGame(g, event, data) {
+  for (const sid of g.watchers.keys()) writeSid(sid, event, data);
+}
+const pushGame = (g) => sendToGame(g, 'game', publicGame(g));
+const broadcastLobby = () => broadcast('games', lobbyList());
+
+function closeGame(g) { // table supprimée : on prévient ceux qui la regardaient
+  sendToGame(g, 'game', { id: g.id, closed: true });
+  games.delete(g.id);
+}
+
+function finishGame(g, winner, reason) {
+  g.status = 'finished';
+  g.winner = winner;
+  g.reason = reason || '';
+  g.finishedAt = Date.now();
+  pushGame(g);
+  broadcastLobby();
+}
+
+function startGame(g) {
+  g.status = 'playing';
+  g.turn = Math.floor(Math.random() * 2);
+  g.lastActivity = Date.now();
+  if (g.type === 'pong') {
+    g.pong = {
+      paddles: [PONG.H / 2, PONG.H / 2], ball: { x: PONG.W / 2, y: PONG.H / 2, vx: 0, vy: 0 },
+      score: [0, 0], pause: 1.5, serveTo: Math.floor(Math.random() * 2), speed: PONG.V0,
+    };
+  }
+}
+
+function checkMorpion(board) {
+  return LINES.find(([a, b, c]) => board[a] && board[a] === board[b] && board[a] === board[c]) || null;
+}
+function checkP4(board, row, col) {
+  const v = board[row * 7 + col];
+  for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
+    const cells = [row * 7 + col];
+    for (const sign of [1, -1]) {
+      let r = row + dr * sign, c = col + dc * sign;
+      while (r >= 0 && r < 6 && c >= 0 && c < 7 && board[r * 7 + c] === v) {
+        cells.push(r * 7 + c);
+        r += dr * sign;
+        c += dc * sign;
+      }
+    }
+    if (cells.length >= 4) return cells;
+  }
+  return null;
+}
+
+function pongBounce(s, seat) {
+  const B = s.ball;
+  const rel = Math.max(-1, Math.min(1, (B.y - s.paddles[seat]) / (PONG.PH / 2 + PONG.R)));
+  s.speed = Math.min(PONG.VMAX, s.speed + 28);
+  B.vx = Math.cos(rel) * s.speed * (seat === 0 ? 1 : -1);
+  B.vy = Math.sin(rel) * s.speed;
+  B.x = seat === 0 ? PONG.MARGIN + PONG.PW + PONG.R : PONG.W - PONG.MARGIN - PONG.PW - PONG.R;
+}
+
+function pongTick(g, dt) {
+  const s = g.pong, B = s.ball;
+  if (s.pause > 0) {
+    s.pause -= dt;
+    if (s.pause <= 0) { // service
+      s.pause = 0;
+      const ang = (Math.random() - 0.5) * 0.8;
+      s.speed = PONG.V0;
+      B.vx = Math.cos(ang) * s.speed * (s.serveTo === 1 ? 1 : -1);
+      B.vy = Math.sin(ang) * s.speed;
+    }
+    return;
+  }
+  B.x += B.vx * dt;
+  B.y += B.vy * dt;
+  if (B.y < PONG.R) { B.y = PONG.R; B.vy = Math.abs(B.vy); }
+  if (B.y > PONG.H - PONG.R) { B.y = PONG.H - PONG.R; B.vy = -Math.abs(B.vy); }
+
+  const leftEdge = PONG.MARGIN + PONG.PW, rightEdge = PONG.W - PONG.MARGIN - PONG.PW;
+  const reach = PONG.PH / 2 + PONG.R;
+  if (B.vx < 0 && B.x - PONG.R <= leftEdge && B.x + PONG.R >= PONG.MARGIN && Math.abs(B.y - s.paddles[0]) <= reach) pongBounce(s, 0);
+  else if (B.vx > 0 && B.x + PONG.R >= rightEdge && B.x - PONG.R <= PONG.W - PONG.MARGIN && Math.abs(B.y - s.paddles[1]) <= reach) pongBounce(s, 1);
+
+  const scorer = B.x < -PONG.R * 2 ? 1 : B.x > PONG.W + PONG.R * 2 ? 0 : -1;
+  if (scorer >= 0) {
+    s.score[scorer]++;
+    s.serveTo = 1 - scorer; // la balle part vers celui qui vient de perdre le point
+    B.x = PONG.W / 2; B.y = PONG.H / 2; B.vx = 0; B.vy = 0;
+    s.pause = 1.2;
+    if (s.score[scorer] >= PONG.WIN) finishGame(g, scorer, '');
+    else pushGame(g);
+  }
+}
+
+let lastTick = Date.now();
+setInterval(() => {
+  const now = Date.now();
+  const dt = Math.min(0.1, (now - lastTick) / 1000);
+  lastTick = now;
+  for (const g of games.values()) {
+    if (g.type !== 'pong' || g.status !== 'playing') continue;
+    pongTick(g, dt);
+    if (g.status !== 'playing') continue;
+    const s = g.pong, r = (n) => Math.round(n * 10) / 10;
+    sendToGame(g, 'pong', { id: g.id, p: s.paddles.map(r), b: [r(s.ball.x), r(s.ball.y), r(s.ball.vx), r(s.ball.vy)], s: s.score, z: r(s.pause) });
+  }
+}, 33);
+
+// nettoyage : tables abandonnées, joueurs déconnectés, parties finies
+setInterval(() => {
+  const now = Date.now();
+  let changed = false;
+  for (const g of [...games.values()]) {
+    const gone = g.players.map((p) => !!p.offlineAt && now - p.offlineAt > 30000);
+    if (g.status === 'waiting' && (gone[0] || now - g.createdAt > 600000)) { closeGame(g); changed = true; }
+    else if (g.status === 'playing') {
+      if (gone[0] || gone[1]) finishGame(g, gone[0] ? 1 : 0, 'déconnexion');
+      else if (now - g.lastActivity > (g.type === 'pong' ? 60000 : 300000)) finishGame(g, null, 'inactivité');
+    } else if (g.status === 'finished' && (now - g.finishedAt > 120000 || (g.watchers.size === 0 && now - g.finishedAt > 10000))) {
+      games.delete(g.id);
+    }
+  }
+  if (changed) broadcastLobby();
+}, 5000);
+
+// une page se déconnecte : on la retire des parties qu'elle regardait
+function forgetSid(sid, res) {
+  if (sseBySid.get(sid) !== res) return;
+  sseBySid.delete(sid);
+  let changed = false;
+  for (const g of games.values()) {
+    const w = g.watchers.get(sid);
+    if (!w) continue;
+    g.watchers.delete(sid);
+    changed = true;
+    if (w.seat >= 0 && ![...g.watchers.values()].some((x) => x.seat === w.seat)) g.players[w.seat].offlineAt = Date.now();
+  }
+  if (changed) broadcastLobby();
+}
+
+// actions des joueurs : create, join, open, close, leave, move
+function handleGame(action, data, who, sid) {
+  const game = games.get(Number(data.id));
+  const seatOf = (g) => g.players.findIndex((p) => p.key === who.key);
+
+  if (action === 'create') {
+    if (!GAME_TYPES.includes(String(data.type))) return { code: 400 };
+    const already = findActiveByKey(who.key);
+    if (already) return { code: 409, body: { id: already.id } };
+    if (games.size >= MAX_GAMES) return { code: 429 };
+    const g = newGame(String(data.type), { ...who, offlineAt: 0 });
+    games.set(g.id, g);
+    if (sid) g.watchers.set(sid, { seat: 0 });
+    pushGame(g);
+    broadcastLobby();
+    return { code: 200, body: { id: g.id, seat: 0 } };
+  }
+
+  if (!game) return { code: 404 };
+
+  if (action === 'join') {
+    if (game.status !== 'waiting' || game.players.length !== 1 || game.players[0].key === who.key) return { code: 409 };
+    const already = findActiveByKey(who.key);
+    if (already) return { code: 409, body: { id: already.id } };
+    game.players.push({ ...who, offlineAt: 0 });
+    startGame(game);
+    if (sid) game.watchers.set(sid, { seat: 1 });
+    pushGame(game);
+    broadcastLobby();
+    return { code: 200, body: { id: game.id, seat: 1 } };
+  }
+
+  if (action === 'open') {
+    const seat = seatOf(game);
+    if (seat >= 0) game.players[seat].offlineAt = 0;
+    if (sid) {
+      game.watchers.set(sid, { seat });
+      writeSid(sid, 'game', publicGame(game));
+    }
+    if (seat < 0) { pushGame(game); broadcastLobby(); } // un spectateur de plus
+    return { code: 200, body: { id: game.id, seat } };
+  }
+
+  if (action === 'close') {
+    if (sid && game.watchers.delete(sid)) { pushGame(game); broadcastLobby(); }
+    return { code: 204 };
+  }
+
+  if (action === 'leave') {
+    const seat = seatOf(game);
+    if (seat < 0 || game.status === 'finished') {
+      if (sid) game.watchers.delete(sid);
+      if (game.status === 'finished' && sid) pushGame(game);
+      broadcastLobby();
+      return { code: 204 };
+    }
+    if (game.status === 'waiting') { closeGame(game); broadcastLobby(); }
+    else finishGame(game, 1 - seat, 'forfait');
+    return { code: 204 };
+  }
+
+  if (action === 'move') {
+    const seat = seatOf(game);
+    if (seat < 0 || game.status !== 'playing') return { code: 409 };
+    game.lastActivity = Date.now();
+
+    if (game.type === 'pong') {
+      const y = Number(data.y);
+      if (!Number.isFinite(y)) return { code: 400 };
+      game.pong.paddles[seat] = Math.max(PONG.PH / 2, Math.min(PONG.H - PONG.PH / 2, y));
+      return { code: 204 };
+    }
+
+    if (game.turn !== seat) return { code: 409 }; // pas ton tour
+    let placed = -1;
+    if (game.type === 'morpion') {
+      const cell = Number(data.cell);
+      if (!Number.isInteger(cell) || cell < 0 || cell > 8 || game.board[cell]) return { code: 400 };
+      game.board[cell] = seat + 1;
+      const line = checkMorpion(game.board);
+      if (line) { game.winCells = line; return finishAfterMove(game, seat); }
+    } else {
+      const col = Number(data.col);
+      if (!Number.isInteger(col) || col < 0 || col > 6) return { code: 400 };
+      let row = 5;
+      while (row >= 0 && game.board[row * 7 + col]) row--;
+      if (row < 0) return { code: 400 }; // colonne pleine
+      game.board[row * 7 + col] = seat + 1;
+      placed = row * 7 + col;
+      const cells = checkP4(game.board, row, col);
+      if (cells) { game.winCells = cells; return finishAfterMove(game, seat); }
+    }
+    if (game.board.every((v) => v)) { finishGame(game, 'draw', ''); return { code: 204 }; }
+    game.turn = 1 - seat;
+    pushGame(game);
+    return { code: 204 };
+  }
+
+  return { code: 400 };
+}
+
+function finishAfterMove(g, seat) {
+  finishGame(g, seat, '');
+  return { code: 204 };
+}
+
 // ---------- Fichiers ----------
 function detectKind(buf) {
   if (buf.length >= 5 && buf.subarray(0, 5).toString('latin1') === '%PDF-') return 'pdf';
@@ -230,13 +513,18 @@ const server = http.createServer((req, res) => {
       Connection: 'keep-alive',
     });
     res.write('retry: 2000\n\n');
+    const sidParam = new URL(req.url, 'http://x').searchParams.get('sid') || '';
+    const sid = /^[a-z0-9]{6,32}$/.test(sidParam) ? sidParam : '';
+    if (sid) sseBySid.set(sid, res);
     clients.add(res);
     res.write('event: history\ndata: ' + JSON.stringify(history) + '\n\n');
     res.write('event: bg\ndata: ' + JSON.stringify(background) + '\n\n');
     res.write('event: video\ndata: ' + JSON.stringify(videoSnapshot()) + '\n\n');
+    res.write('event: games\ndata: ' + JSON.stringify(lobbyList()) + '\n\n');
     broadcast('count', clients.size);
     req.on('close', () => {
       clients.delete(res);
+      if (sid) forgetSid(sid, res);
       broadcast('count', clients.size);
     });
     return;
@@ -321,6 +609,31 @@ const server = http.createServer((req, res) => {
       broadcast('del', { id });
       res.writeHead(204);
       res.end();
+    });
+    return;
+  }
+
+  // jeux : créer une table, rejoindre, regarder, jouer un coup, quitter
+  if (req.method === 'POST' && url === '/game') {
+    readJson(req, res, (data) => {
+      if (tooFast(req, 'game', 15)) { res.writeHead(429); return res.end(); }
+      const key = String(data.key || '').slice(0, 64);
+      if (key.length < 8) { res.writeHead(400); return res.end(); }
+      const sidRaw = String(data.sid || '');
+      const sid = /^[a-z0-9]{6,32}$/.test(sidRaw) ? sidRaw : '';
+      const who = {
+        key,
+        cid: String(data.cid || '').slice(0, 40),
+        name: String(data.name || 'Anonyme').trim().slice(0, 20) || 'Anonyme',
+      };
+      const out = handleGame(String(data.action || ''), data, who, sid);
+      if (out.body) {
+        res.writeHead(out.code, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(out.body));
+      } else {
+        res.writeHead(out.code);
+        res.end();
+      }
     });
     return;
   }

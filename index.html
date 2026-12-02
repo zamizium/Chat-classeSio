@@ -153,14 +153,14 @@
   }
   .plain:hover { background: var(--line); }
   /* page vidéo (plein écran, par-dessus le chat) */
-  #videoPage {
+  #videoPage, #gamesPage {
     position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column;
     background: #0e1320; color: #fff; overflow-y: auto;
   }
-  #videoPage[hidden] { display: none; }
+  #videoPage[hidden], #gamesPage[hidden] { display: none; }
   .vhead { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
   .vhead strong { font-size: 17px; }
-  #videoBy { flex: 1; font-size: 13px; color: #aab3c8; }
+  #videoBy, #gamesInfo { flex: 1; font-size: 13px; color: #aab3c8; }
   #vcol {
     width: min(100%, 980px); margin: 0 auto; padding: 0 16px 16px;
     display: flex; flex-direction: column; gap: 10px; background: #0e1320;
@@ -179,14 +179,74 @@
   .vctrl input[type=range] { flex: 1; min-width: 0; accent-color: var(--me); }
   #vol { flex: none !important; width: 80px; }
   #vtime { min-width: 96px; font-size: 13px; text-align: right; color: #aab3c8; font-variant-numeric: tabular-nums; }
-  #videoPage .plain { color: #fff; background: #1d2640; border-color: #2c3a63; }
-  #videoPage .plain:hover { background: #2c3a63; }
+  #videoPage .plain, #gamesPage .plain { color: #fff; background: #1d2640; border-color: #2c3a63; }
+  #videoPage .plain:hover, #gamesPage .plain:hover { background: #2c3a63; }
   #videoForm { display: flex; flex-wrap: wrap; gap: 8px; border: 0; padding: 0; background: none; }
   #videoUrl {
     flex: 1; min-width: 200px; padding: 10px 14px; font: inherit; color: #fff;
     background: #1d2640; border: 1px solid #2c3a63; border-radius: 20px;
   }
   #videoUrl::placeholder { color: #8892ad; }
+  /* page jeux */
+  #gamesPage { --p0: #ff5d73; --p1: #ffc83d; }
+  .gwrap { width: min(100%, 980px); margin: 0 auto; padding: 0 16px 28px; }
+  .gwrap h2 { margin: 18px 0 10px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: #8f9ab8; }
+  .gcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+  .gcard {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 16px;
+    background: #161e36; border: 1px solid #2c3a63; border-radius: 16px;
+  }
+  .gcard .gicon { font-size: 34px; line-height: 1; }
+  .gcard strong { font-size: 17px; }
+  .gcard .gsub { flex: 1; margin-bottom: 8px; }
+  .gcard button { padding: 9px 16px; }
+  @media (max-width: 560px) { /* téléphone : cartes compactes, pour voir vite la liste des parties */
+    .gcards { grid-template-columns: 1fr; gap: 8px; }
+    .gcard { flex-direction: row; align-items: center; gap: 10px; padding: 10px 14px; }
+    .gcard .gicon { font-size: 26px; }
+    .gcard strong { flex: 1; }
+    .gcard .gsub { display: none; }
+    .gcard button { margin-left: auto; }
+  }
+  .gsub { font-size: 13px; color: #aab3c8; }
+  .gnote { margin: 10px 0 0; min-height: 1em; font-size: 13px; color: #aab3c8; text-align: center; }
+  .gempty { padding: 18px; text-align: center; color: #8f9ab8; border: 1px dashed #2c3a63; border-radius: 12px; }
+  .grow {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 8px; padding: 12px 14px;
+    background: #161e36; border: 1px solid #2c3a63; border-radius: 12px;
+  }
+  .grow .gicon { font-size: 24px; }
+  .grow .gname { flex: 1; min-width: 160px; display: flex; flex-direction: column; gap: 2px; }
+  .grow button { padding: 8px 14px; font-size: 14px; }
+  .ghead { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin-top: 14px; }
+  .ghead .vs { font-size: 12px; color: #8f9ab8; font-weight: 700; }
+  .chip { padding: 5px 14px; border-radius: 999px; font-weight: 700; color: #0e1320; }
+  .chip.p0 { background: var(--p0); }
+  .chip.p1 { background: var(--p1); }
+  .chip.wait { background: #2c3a63; color: #aab3c8; font-weight: 400; }
+  .chip.me::after { content: ' (toi)'; font-weight: 400; }
+  .gstatus { margin: 14px 0; text-align: center; font-size: 18px; font-weight: 600; min-height: 1.4em; }
+  .gactions { display: flex; justify-content: center; gap: 10px; margin-top: 16px; }
+  .gactions button { padding: 10px 18px; }
+  .mgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: min(100%, 360px); margin: 0 auto; }
+  .mcell {
+    aspect-ratio: 1; padding: 0; font-size: clamp(36px, 14vw, 68px); font-weight: 800; line-height: 1;
+    color: #fff; background: #1d2640; border: 1px solid #2c3a63; border-radius: 16px;
+  }
+  .mcell:hover:not(:disabled) { background: #2c3a63; }
+  .mcell:disabled { opacity: 1; cursor: default; }
+  .mcell.p0 { color: var(--p0); }
+  .mcell.p1 { color: var(--p1); }
+  .mcell.win { background: #2c3a63; box-shadow: 0 0 0 3px #fff; }
+  .p4 { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; width: min(100%, 520px); margin: 0 auto; padding: 10px; background: #2542d8; border-radius: 16px; }
+  .p4col { display: flex; flex-direction: column; gap: 6px; padding: 3px; background: transparent; border-radius: 12px; }
+  .p4col:hover:not(:disabled) { background: rgba(255, 255, 255, .16); }
+  .p4col:disabled { opacity: 1; cursor: default; }
+  .disc { display: block; width: 100%; aspect-ratio: 1; border-radius: 50%; background: #0e1320; }
+  .disc.p0 { background: var(--p0); }
+  .disc.p1 { background: var(--p1); }
+  .disc.win { box-shadow: 0 0 0 3px #fff; }
+  #pongCanvas { display: block; width: 100%; aspect-ratio: 8 / 5; background: #0b1020; border-radius: 14px; touch-action: none; cursor: none; }
   :focus-visible { outline: 2px solid var(--me); outline-offset: 2px; }
 </style>
 </head>
@@ -197,6 +257,7 @@
     <div class="tools">
     <input id="pseudo" maxlength="20" placeholder="Ton pseudo" aria-label="Ton pseudo">
     <button type="button" class="icon pill" id="layoutBtn"></button>
+    <button type="button" class="icon pill" id="gamesBtn" title="Jeux à deux">🎮 Jeux</button>
     <button type="button" class="icon pill" id="videoBtn" title="Regarder une vidéo ensemble">📺 Vidéo</button>
     <button type="button" class="icon" id="bgBtn" title="Changer l'arrière-plan (pour tout le monde)" aria-label="Changer l'arrière-plan">🎨</button>
     <button type="button" class="icon" id="clearBtn" title="Vider le chat (pour tout le monde)" aria-label="Vider le chat">🗑️</button>
@@ -234,7 +295,32 @@
     <button type="submit" id="sendBtn">Envoyer</button>
   </form>
 
-<div id="videoPage" hidden>
+<div id="gamesPage" hidden>
+    <div class="vhead">
+      <button type="button" class="plain" id="gamesBack">← Retour au chat</button>
+      <strong>🎮 Jeux</strong>
+      <span id="gamesInfo"></span>
+    </div>
+    <div id="gLobby" class="gwrap">
+      <h2>Créer une partie</h2>
+      <div id="gCards" class="gcards"></div>
+      <p id="gNote" class="gnote"></p>
+      <h2>Tables et parties en cours</h2>
+      <div id="gList"></div>
+    </div>
+    <div id="gRoom" class="gwrap" hidden>
+      <div id="gHeader" class="ghead"></div>
+      <p id="gStatus" class="gstatus"></p>
+      <div id="gBoard"></div>
+      <p id="gSpec" class="gnote"></p>
+      <div class="gactions">
+        <button type="button" id="gAgain" hidden>🔁 Rejouer</button>
+        <button type="button" class="plain" id="gLeave">Quitter</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="videoPage" hidden>
     <div class="vhead">
       <button type="button" class="plain" id="videoBack">← Retour au chat</button>
       <strong>📺 Vidéo en direct</strong>
@@ -748,6 +834,358 @@
     if (Math.abs(player.getCurrentTime() - target) > 2) player.seekTo(target, true);
   }, 4000);
 
+  // ---------- Jeux à deux : Morpion, Puissance 4, Pong (le serveur arbitre) ----------
+  const sid = randomId(16); // identifie cette page pour recevoir les mises à jour de sa partie
+  const gamesBtn = document.getElementById('gamesBtn');
+  const gamesPage = document.getElementById('gamesPage');
+  const gLobby = document.getElementById('gLobby');
+  const gRoom = document.getElementById('gRoom');
+  const gCards = document.getElementById('gCards');
+  const gNote = document.getElementById('gNote');
+  const gList = document.getElementById('gList');
+  const gHeader = document.getElementById('gHeader');
+  const gStatus = document.getElementById('gStatus');
+  const gBoard = document.getElementById('gBoard');
+  const gSpec = document.getElementById('gSpec');
+  const gAgain = document.getElementById('gAgain');
+  const gLeave = document.getElementById('gLeave');
+  const gamesInfo = document.getElementById('gamesInfo');
+
+  const GAMES = {
+    morpion: { name: 'Morpion', icon: '❌⭕', rule: 'Aligne 3 symboles avant ton adversaire.' },
+    puissance4: { name: 'Puissance 4', icon: '🔴🟡', rule: 'Aligne 4 jetons, en ligne, colonne ou diagonale.' },
+    pong: { name: 'Pong', icon: '🏓', rule: 'Premier à 7 points. Souris, doigt ou flèches ↑ ↓.' },
+  };
+  let lobby = [];   // tables et parties en cours (envoyées par le serveur)
+  let room = null;  // la partie que je regarde ou joue : { id, seat, game }  (seat -1 = spectateur)
+  const gameCache = new Map();
+
+  function mk(tag, cls, text) {
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text !== undefined) el.textContent = text;
+    return el;
+  }
+
+  async function gameApi(body) {
+    try {
+      const res = await fetch('/game', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: pseudo.value, cid, key, sid, ...body }),
+      });
+      const text = await res.text();
+      return { status: res.status, data: text ? JSON.parse(text) : null };
+    } catch (err) {
+      return { status: 0, data: null };
+    }
+  }
+  function postGame(body) { // coups : on n'attend pas la réponse
+    fetch('/game', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: pseudo.value, cid, key, sid, ...body }),
+    }).catch(() => {});
+  }
+
+  // ----- lobby -----
+  Object.entries(GAMES).forEach(([type, info]) => {
+    const card = mk('div', 'gcard');
+    const btn = mk('button', '', 'Créer une table');
+    btn.type = 'button';
+    btn.addEventListener('click', () => createGame(type));
+    card.append(mk('span', 'gicon', info.icon), mk('strong', '', info.name), mk('span', 'gsub', info.rule), btn);
+    gCards.append(card);
+  });
+
+  const isMine = (g) => g.players.some((p) => p.cid === cid);
+
+  function renderLobby() {
+    const mine = lobby.find(isMine);
+    gCards.querySelectorAll('button').forEach((b) => { b.disabled = !!mine; });
+    gNote.textContent = mine ? 'Tu as déjà une partie en cours : reprends-la ou annule-la ci-dessous.' : '';
+    gList.replaceChildren();
+    if (!lobby.length) {
+      gList.append(mk('p', 'gempty', 'Aucune table pour l’instant. Crée-en une avec un des jeux ci-dessus !'));
+      return;
+    }
+    lobby.forEach((g) => {
+      const info = GAMES[g.type];
+      const row = mk('div', 'grow');
+      const txt = mk('div', 'gname');
+      const sub = g.status === 'waiting'
+        ? g.players[0].name + ' attend un adversaire'
+        : g.players[0].name + ' contre ' + g.players[1].name + (g.spectators ? ' · 👁 ' + g.spectators : '');
+      txt.append(mk('strong', '', info.name), mk('span', 'gsub', sub));
+      row.append(mk('span', 'gicon', info.icon), txt);
+
+      const add = (label, cls, fn) => {
+        const b = mk('button', cls, label);
+        b.type = 'button';
+        b.addEventListener('click', fn);
+        row.append(b);
+      };
+      if (isMine(g)) {
+        add('Reprendre', '', () => openGame(g.id));
+        if (g.status === 'waiting') add('Annuler', 'plain', () => gameApi({ action: 'leave', id: g.id }));
+      } else if (g.status === 'waiting') {
+        add('Jouer contre ' + g.players[0].name, '', () => joinGame(g.id));
+      } else {
+        add('👁 Regarder', 'plain', () => openGame(g.id));
+      }
+      gList.append(row);
+    });
+  }
+
+  function showLobby() {
+    gLobby.hidden = false;
+    gRoom.hidden = true;
+    renderLobby();
+  }
+  function showRoom() {
+    gLobby.hidden = true;
+    gRoom.hidden = false;
+    gamesInfo.textContent = '';
+  }
+
+  async function createGame(type) {
+    const r = await gameApi({ action: 'create', type });
+    if (r.status === 200) enterRoom(r.data);
+    else if (r.status === 409 && r.data) openGame(r.data.id);
+    else alert('Impossible de créer la table pour le moment.');
+  }
+  async function joinGame(id) {
+    const r = await gameApi({ action: 'join', id });
+    if (r.status === 200) enterRoom(r.data);
+    else if (r.status === 409 && r.data) openGame(r.data.id);
+    else alert('Cette table n’est plus disponible.');
+  }
+  async function openGame(id) {
+    const r = await gameApi({ action: 'open', id });
+    if (r.status === 200) enterRoom(r.data);
+    else alert('Cette partie n’existe plus.');
+  }
+  function enterRoom(data) {
+    room = { id: data.id, seat: data.seat, game: gameCache.get(data.id) || null };
+    pong = null;
+    showRoom();
+    renderRoom();
+  }
+
+  async function leaveRoom(skipConfirm) {
+    if (!room) return;
+    const g = room.game;
+    if (!skipConfirm && g && room.seat >= 0 && g.status === 'playing' && !confirm('Abandonner la partie ? Ton adversaire gagne par forfait.')) return;
+    const id = room.id;
+    room = null;
+    pong = null;
+    gameCache.delete(id);
+    showLobby();
+    await gameApi({ action: 'leave', id });
+  }
+  gLeave.addEventListener('click', () => leaveRoom(false));
+  gAgain.addEventListener('click', async () => {
+    const type = room.game.type;
+    await leaveRoom(true);
+    createGame(type);
+  });
+
+  // ----- salle de jeu -----
+  function statusText(g) {
+    const seat = room.seat;
+    if (g.status === 'waiting') return 'En attente d’un adversaire… il peut te rejoindre depuis le lobby.';
+    if (g.status === 'finished') {
+      const why = g.reason ? ' (' + g.reason + ')' : '';
+      if (g.winner === 'draw') return 'Match nul 🤝';
+      if (g.winner === null || g.winner === undefined) return 'Partie terminée' + why;
+      if (seat >= 0) return (g.winner === seat ? '🏆 Tu as gagné !' : 'Tu as perdu…') + why;
+      return '🏆 ' + g.players[g.winner].name + ' a gagné' + why;
+    }
+    if (g.type === 'pong') return seat >= 0 ? 'Bouge ta raquette : souris, doigt ou flèches ↑ ↓' : 'Tu regardes la partie';
+    return seat >= 0
+      ? (g.turn === seat ? '🟢 À toi de jouer' : 'Tour de ' + g.players[g.turn].name + '…')
+      : 'Tour de ' + g.players[g.turn].name;
+  }
+
+  const canPlay = (g) => g.status === 'playing' && room.seat >= 0 && g.turn === room.seat;
+
+  function buildMorpion(g) {
+    const grid = mk('div', 'mgrid');
+    g.board.forEach((v, i) => {
+      const cell = mk('button', 'mcell' + (v ? ' p' + (v - 1) : '') + (g.winCells.includes(i) ? ' win' : ''), v === 1 ? '✕' : v === 2 ? '◯' : '');
+      cell.type = 'button';
+      cell.setAttribute('aria-label', 'Case ' + (i + 1));
+      cell.disabled = !(canPlay(g) && v === 0);
+      cell.addEventListener('click', () => postGame({ action: 'move', id: g.id, cell: i }));
+      grid.append(cell);
+    });
+    gBoard.replaceChildren(grid);
+  }
+
+  function buildP4(g) {
+    const wrap = mk('div', 'p4');
+    for (let c = 0; c < 7; c++) {
+      const col = mk('button', 'p4col');
+      col.type = 'button';
+      col.setAttribute('aria-label', 'Colonne ' + (c + 1));
+      col.disabled = !canPlay(g) || g.board[c] !== 0; // case du haut prise = colonne pleine
+      for (let r = 0; r < 6; r++) {
+        const v = g.board[r * 7 + c];
+        col.append(mk('span', 'disc' + (v ? ' p' + (v - 1) : '') + (g.winCells.includes(r * 7 + c) ? ' win' : '')));
+      }
+      col.addEventListener('click', () => postGame({ action: 'move', id: g.id, col: c }));
+      wrap.append(col);
+    }
+    gBoard.replaceChildren(wrap);
+  }
+
+  // ----- Pong : dessin sur canvas, raquette locale, balle prolongée entre deux images du serveur -----
+  const PW = 800, PH = 500, PADDLE = 90, PWID = 12, PMARGIN = 24, PBALL = 8;
+  const pongCanvas = mk('canvas');
+  pongCanvas.id = 'pongCanvas';
+  pongCanvas.width = PW * 2;
+  pongCanvas.height = PH * 2;
+  const pctx = pongCanvas.getContext('2d');
+  let pong = null;                 // dernière image reçue : { p, b, s, z, at }
+  let myY = PH / 2, lastSentY = PH / 2;
+  const dispY = [PH / 2, PH / 2];  // positions affichées des deux raquettes
+  const keys = new Set();
+  let pongRaf = 0, lastFrame = 0;
+
+  const clampY = (y) => Math.max(PADDLE / 2, Math.min(PH - PADDLE / 2, y));
+  const isPongPlayer = () => !!room && !!room.game && room.game.type === 'pong' && room.seat >= 0 && room.game.status === 'playing';
+
+  function pointerToY(e) {
+    if (!isPongPlayer()) return;
+    const r = pongCanvas.getBoundingClientRect();
+    myY = clampY(((e.clientY - r.top) / r.height) * PH);
+  }
+  pongCanvas.addEventListener('pointermove', pointerToY);
+  pongCanvas.addEventListener('pointerdown', pointerToY);
+  document.addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase();
+    if (gamesPage.hidden || !isPongPlayer() || !['arrowup', 'arrowdown', 'w', 's'].includes(k)) return;
+    keys.add(k);
+    e.preventDefault();
+  });
+  document.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+
+  function fold(y) { // rebonds sur le haut et le bas pour la balle entre deux images
+    const lo = PBALL, span = PH - 2 * PBALL;
+    let t = (y - lo) % (2 * span);
+    if (t < 0) t += 2 * span;
+    return lo + (t > span ? 2 * span - t : t);
+  }
+
+  function drawPong(now) {
+    const g = room.game;
+    pctx.setTransform(2, 0, 0, 2, 0, 0);
+    pctx.clearRect(0, 0, PW, PH);
+    pctx.fillStyle = '#0b1020';
+    pctx.fillRect(0, 0, PW, PH);
+    pctx.strokeStyle = '#26324f';
+    pctx.lineWidth = 4;
+    pctx.setLineDash([14, 14]);
+    pctx.beginPath(); pctx.moveTo(PW / 2, 0); pctx.lineTo(PW / 2, PH); pctx.stroke();
+    pctx.setLineDash([]);
+
+    const score = pong ? pong.s : g.score || [0, 0];
+    pctx.font = '700 64px system-ui, sans-serif';
+    pctx.textAlign = 'center';
+    pctx.fillStyle = 'rgba(255, 93, 115, .55)'; pctx.fillText(score[0], PW / 2 - 70, 80);
+    pctx.fillStyle = 'rgba(255, 200, 61, .55)'; pctx.fillText(score[1], PW / 2 + 70, 80);
+
+    for (let seat = 0; seat < 2; seat++) {
+      const target = room.seat === seat && g.status === 'playing' ? myY : pong ? pong.p[seat] : PH / 2;
+      dispY[seat] += (target - dispY[seat]) * (room.seat === seat ? 1 : 0.45);
+      const x = seat === 0 ? PMARGIN : PW - PMARGIN - PWID;
+      pctx.fillStyle = seat === 0 ? '#ff5d73' : '#ffc83d';
+      pctx.beginPath();
+      if (pctx.roundRect) pctx.roundRect(x, dispY[seat] - PADDLE / 2, PWID, PADDLE, 6);
+      else pctx.rect(x, dispY[seat] - PADDLE / 2, PWID, PADDLE);
+      pctx.fill();
+    }
+
+    if (g.status === 'playing' && pong) {
+      let bx = PW / 2, by = PH / 2;
+      if (pong.z <= 0) {
+        const dt = Math.min(0.08, (now - pong.at) / 1000);
+        bx = pong.b[0] + pong.b[2] * dt;
+        by = fold(pong.b[1] + pong.b[3] * dt);
+      }
+      pctx.fillStyle = '#fff';
+      pctx.beginPath(); pctx.arc(bx, by, PBALL, 0, Math.PI * 2); pctx.fill();
+      if (pong.z > 0) {
+        pctx.fillStyle = '#d5dbea';
+        pctx.font = '600 26px system-ui, sans-serif';
+        pctx.fillText('Prêt ?', PW / 2, PH / 2 + 80);
+      }
+    } else if (g.status === 'waiting') {
+      pctx.fillStyle = '#aab3c8';
+      pctx.font = '600 26px system-ui, sans-serif';
+      pctx.fillText('En attente d’un adversaire…', PW / 2, PH / 2);
+    }
+  }
+
+  function pongLoop(now) {
+    pongRaf = 0;
+    if (!room || !room.game || room.game.type !== 'pong' || gamesPage.hidden) return;
+    const dt = Math.min(0.05, (now - lastFrame) / 1000 || 0.016);
+    lastFrame = now;
+    if (isPongPlayer()) {
+      if (keys.has('arrowup') || keys.has('w')) myY -= 460 * dt;
+      if (keys.has('arrowdown') || keys.has('s')) myY += 460 * dt;
+      myY = clampY(myY);
+    }
+    drawPong(now);
+    pongRaf = requestAnimationFrame(pongLoop);
+  }
+  function ensurePongLoop() {
+    if (pongRaf) return;
+    lastFrame = performance.now();
+    pongRaf = requestAnimationFrame(pongLoop);
+  }
+  // envoi de ma raquette au serveur, 30 fois par seconde au maximum
+  setInterval(() => {
+    if (!isPongPlayer() || gamesPage.hidden || Math.abs(myY - lastSentY) < 0.5) return;
+    lastSentY = myY;
+    postGame({ action: 'move', id: room.id, y: myY });
+  }, 33);
+
+  function renderRoom() {
+    if (!room) return;
+    const g = room.game;
+    if (!g) { gStatus.textContent = 'Chargement…'; return; }
+    const chip = (i) => {
+      const p = g.players[i];
+      if (!p) return mk('span', 'chip wait', 'en attente…');
+      return mk('span', 'chip p' + i + (room.seat === i ? ' me' : ''), p.name);
+    };
+    gHeader.replaceChildren(mk('strong', '', GAMES[g.type].icon + ' ' + GAMES[g.type].name), chip(0), mk('span', 'vs', 'VS'), chip(1));
+    gStatus.textContent = statusText(g);
+    gSpec.textContent = g.spectators ? '👁 ' + g.spectators + (g.spectators > 1 ? ' spectateurs' : ' spectateur') : '';
+    gAgain.hidden = !(g.status === 'finished' && room.seat >= 0);
+    gLeave.textContent = g.status === 'finished' || room.seat < 0 ? '← Retour au lobby' : g.status === 'waiting' ? 'Annuler la table' : 'Abandonner';
+    if (g.type === 'morpion') buildMorpion(g);
+    else if (g.type === 'puissance4') buildP4(g);
+    else {
+      if (gBoard.firstChild !== pongCanvas) gBoard.replaceChildren(pongCanvas);
+      if (g.status === 'playing' && !pong) myY = lastSentY = PH / 2;
+      ensurePongLoop();
+    }
+  }
+
+  function openGames() {
+    gamesPage.hidden = false;
+    if (room) { showRoom(); renderRoom(); } else showLobby();
+  }
+  function closeGames() { gamesPage.hidden = true; } // la partie reste ouverte, on peut la reprendre
+  gamesBtn.addEventListener('click', openGames);
+  document.getElementById('gamesBack').addEventListener('click', closeGames);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !gamesPage.hidden) closeGames();
+  });
+
   // ---------- Réponses ----------
   const replybar = document.getElementById('replybar');
   const replyText = document.getElementById('replyText');
@@ -908,8 +1346,14 @@
     return el;
   }
 
-  const es = new EventSource('/events');
+  const es = new EventSource('/events?sid=' + sid);
   es.onopen = () => setStatus(true);
+  es.addEventListener('open', () => { // connexion rétablie : on se réabonne à sa partie
+    if (!room) return;
+    gameApi({ action: 'open', id: room.id }).then((r) => {
+      if (r.status === 404) { room = null; showLobby(); }
+    });
+  });
   es.onerror = () => setStatus(false);
   es.addEventListener('history', (e) => {
     list.replaceChildren();
@@ -932,6 +1376,34 @@
   });
   es.addEventListener('bg', (e) => applyBackground(JSON.parse(e.data)));
   es.addEventListener('video', (e) => applyVideo(JSON.parse(e.data)));
+  es.addEventListener('games', (e) => {
+    lobby = JSON.parse(e.data);
+    // point rouge : quelqu'un attend un adversaire
+    gamesBtn.classList.toggle('live', lobby.some((g) => g.status === 'waiting' && !isMine(g)));
+    if (!gamesPage.hidden && !gLobby.hidden) renderLobby();
+  });
+  es.addEventListener('game', (e) => {
+    const g = JSON.parse(e.data);
+    if (g.closed) {
+      gameCache.delete(g.id);
+      if (room && room.id === g.id) {
+        room = null;
+        pong = null;
+        showLobby();
+        gamesInfo.textContent = 'La table a été fermée.';
+      }
+      return;
+    }
+    gameCache.set(g.id, g);
+    if (room && room.id === g.id) {
+      room.game = g;
+      renderRoom();
+    }
+  });
+  es.addEventListener('pong', (e) => {
+    const f = JSON.parse(e.data);
+    if (room && room.id === f.id) pong = { ...f, at: performance.now() };
+  });
   es.addEventListener('clear', () => {
     list.replaceChildren();
     cancelReply();
