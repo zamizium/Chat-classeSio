@@ -771,6 +771,8 @@
       <label class="accent">Ma couleur (à la place du jaune) <input type="color" id="accent" value="#ffe433"></label>
       <button type="button" class="plain" id="accentReset">Remettre le jaune</button>
       <button type="button" class="plain" id="avatarRemove">Retirer ma photo de profil</button>
+      <button type="button" class="plain" id="accountShow">🔑 Voir mon code de compte</button>
+      <button type="button" class="plain" id="accountRestore">♻️ Récupérer un compte</button>
       <p>Arrière-plan (visible par tout le monde)</p>
       <div id="swatches"></div>
       <button type="button" class="plain" id="bgImport">🖼️ Importer une image</button>
@@ -3694,6 +3696,20 @@
     img.src = url;
   });
   document.getElementById('avatarRemove').addEventListener('click', () => sendAvatar(''));
+
+  // ----- code de compte : pour retrouver ses bytes et son classement sur un autre navigateur ou après un effacement -----
+  document.getElementById('accountShow').addEventListener('click', () => {
+    prompt('Ton code de compte. Copie-le et garde-le pour toi : celui qui l’a peut utiliser ton compte.', cid + '.' + key);
+  });
+  document.getElementById('accountRestore').addEventListener('click', () => {
+    const code = prompt('Colle ton code de compte. Il remplacera le compte de ce navigateur.');
+    if (code === null) return;
+    const match = /^([a-z0-9]{6,40})\.([a-z0-9]{8,64})$/.exec(code.trim());
+    if (!match) { alert('Ce code n’est pas valide.'); return; }
+    localStorage.setItem('cid', match[1]);
+    localStorage.setItem('key', match[2]);
+    location.reload();
+  });
 
   // ----- couleur d'accent (réglage personnel, gardé sur cet appareil) -----
   const accent = document.getElementById('accent');

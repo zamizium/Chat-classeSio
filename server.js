@@ -622,14 +622,71 @@ try {
   for (const [cid, v] of JSON.parse(fs.readFileSync(STATS_FILE, 'utf8'))) stats.set(cid, v);
 } catch { /* pas encore de fichier */ }
 
-function saveStatsSoon() {
-  if (statsTimer) return;
-  statsTimer = setTimeout(() => {
-    statsTimer = null;
-    const tmp = STATS_FILE + '.tmp';
-    fs.writeFile(tmp, JSON.stringify([...stats]), (err) => { if (!err) fs.rename(tmp, STATS_FILE, () => {}); });
-  }, 2000);
+// ---------- Sauvegarde ----------
+// Toujours dans des fichiers à côté de server.js. En plus, si UPSTASH_REDIS_REST_URL et UPSTASH_REDIS_REST_TOKEN
+// sont définis, dans une base en ligne : elle survit aux redémarrages des hébergeurs gratuits.
+const ACCOUNTS_FILE = path.join(__dirname, 'comptes.json');
+const REDIS_URL = process.env.UPSTASH_REDIS_REST_URL || '';
+const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
+const online = !!(REDIS_URL && REDIS_TOKEN);
+let dirty = false;
+
+async function redis(...command) {
+  const res = await fetch(REDIS_URL, {
+    method: 'POST', headers: { Authorization: 'Bearer ' + REDIS_TOKEN }, body: JSON.stringify(command), signal: AbortSignal.timeout(8000),
+  });
+  const out = await res.json();
+  if (!res.ok || out.error) throw new Error(out.error || 'HTTP ' + res.status);
+  return out.result;
 }
+function writeFileSafe(file, value) { // écriture complète puis renommage : jamais de fichier à moitié écrit
+  fs.writeFileSync(file + '.tmp', JSON.stringify(value));
+  fs.renameSync(file + '.tmp', file);
+}
+async function saveNow() {
+  clearTimeout(statsTimer);
+  statsTimer = null;
+  if (!dirty) return;
+  dirty = false;
+  try {
+    writeFileSafe(STATS_FILE, [...stats]);
+    writeFileSafe(ACCOUNTS_FILE, [...identities]);
+  } catch (err) { console.error('Sauvegarde locale impossible :', err.message); }
+  if (!online) return;
+  try {
+    await redis('SET', 'chat:data', JSON.stringify({ stats: [...stats], accounts: [...identities], name: chatName }));
+  } catch (err) {
+    console.error('Sauvegarde en ligne impossible, nouvel essai bientôt :', err.message);
+    saveStatsSoon();
+  }
+}
+function saveStatsSoon() {
+  dirty = true;
+  if (!statsTimer) statsTimer = setTimeout(saveNow, online ? 5000 : 1000);
+}
+function saveAvatar(cid, image) {
+  if (online) redis(...(image ? ['HSET', 'chat:avatars', cid, image] : ['HDEL', 'chat:avatars', cid])).catch((err) => console.error('Photo non sauvegardée en ligne :', err.message));
+}
+async function loadOnline() {
+  if (!online) return;
+  const raw = await redis('GET', 'chat:data');
+  if (raw) {
+    const data = JSON.parse(raw);
+    stats.clear();
+    for (const [c, v] of data.stats) stats.set(c, v);
+    for (const [c, v] of data.accounts) identities.set(c, v);
+    if (data.name) chatName = data.name;
+  } else if (stats.size || identities.size) saveStatsSoon(); // premier lancement : on envoie ce qu'on a déjà
+  const photos = (await redis('HGETALL', 'chat:avatars')) || [];
+  for (let i = 0; i < photos.length; i += 2) avatars.set(photos[i], photos[i + 1]);
+}
+try {
+  for (const [c, v] of JSON.parse(fs.readFileSync(ACCOUNTS_FILE, 'utf8'))) identities.set(c, v);
+} catch { /* pas encore de fichier */ }
+for (const signal of ['SIGINT', 'SIGTERM']) { // arrêt du serveur : on enregistre avant de quitter
+  process.once(signal, () => { saveNow().finally(() => process.exit(0)); });
+}
+
 function statEntry(cid, name) {
   let e = stats.get(cid);
   if (!e) { e = { name, w: {}, l: {}, d: {}, bb: 0, fb: 0, dr: 0, coins: 0, owned: ['classique'], skin: 'classique' }; stats.set(cid, e); }
@@ -1609,6 +1666,7 @@ const server = http.createServer((req, res) => {
       if (known && known.key !== key) { res.writeHead(403); return res.end(); } // quelqu'un d'autre utilise déjà ce cid
       const name = String(data.name || 'Anonyme').trim().slice(0, 20) || 'Anonyme';
       identities.set(cid, { key, name });
+      if (!known || known.name !== name) saveStatsSoon();
       renameStat(cid, name);
       users.set(sid, cid);
       broadcastUsers();
@@ -1812,6 +1870,7 @@ const server = http.createServer((req, res) => {
       if (image && (image.length > MAX_AVATAR || !IMAGE_RE.test(image))) { res.writeHead(400); return res.end(); }
       if (image && !avatars.has(cid) && avatars.size >= MAX_AVATARS) avatars.delete(avatars.keys().next().value);
       if (image) avatars.set(cid, image); else avatars.delete(cid); // image vide = retirer sa photo
+      saveAvatar(cid, image);
       fs.writeFile(AVATAR_FILE, JSON.stringify([...avatars]), () => {});
       broadcast('avatar', { cid, image });
       res.writeHead(204);
@@ -1832,6 +1891,7 @@ const server = http.createServer((req, res) => {
       const name = String(data.name || '').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, 30);
       chatName = name || DEFAULT_CHAT_NAME; // vide = on revient au nom d'origine
       fs.writeFile(NAME_FILE, JSON.stringify(chatName), () => {});
+      saveStatsSoon();
       broadcast('chatname', chatName);
       res.writeHead(204);
       res.end();
@@ -1867,7 +1927,9 @@ const server = http.createServer((req, res) => {
 
 setInterval(() => { for (const res of clients) res.write(': ping\n\n'); }, 25000);
 
-server.listen(PORT, '0.0.0.0', () => {
+// on charge la sauvegarde AVANT d'accepter les joueurs ; en cas d'échec on s'arrête, pour ne jamais l'écraser avec du vide
+loadOnline().then(() => server.listen(PORT, '0.0.0.0', () => {
+  console.log(online ? 'Sauvegarde : fichiers + base en ligne' : 'Sauvegarde : fichiers locaux seulement');
   console.log('\nChat de classe lancé !\n');
   console.log('  Toi (sur ton PC) :  http://localhost:' + PORT);
   for (const list of Object.values(os.networkInterfaces())) {
@@ -1878,4 +1940,7 @@ server.listen(PORT, '0.0.0.0', () => {
     }
   }
   console.log('\n(Ctrl+C pour arrêter)\n');
+})).catch((err) => {
+  console.error('Impossible de lire la base en ligne :', err.message);
+  process.exit(1);
 });
