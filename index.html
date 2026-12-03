@@ -301,6 +301,27 @@
   .bbover { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; text-align: center; background: rgba(14, 19, 32, .9); border-radius: 14px; }
   .bbover[hidden] { display: none; }
   .bbover b { font-size: 44px; }
+  /* Flappy Bird + boutique de skins */
+  .fbarea { position: relative; width: min(100%, 340px, max(240px, calc((100vh - 290px) * .643))); margin: 0 auto; }
+  #fbCanvas { display: block; width: 100%; aspect-ratio: 9 / 14; background: #6ec6ff; border-radius: 14px; box-shadow: 0 0 0 2px #2c3a63; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
+  .fbarea .bbover button { min-width: 150px; }
+  .shophead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .coinbadge { padding: 6px 16px; font-size: 18px; font-weight: 800; color: #ffd54a; background: #161e36; border: 1px solid #2c3a63; border-radius: 999px; font-variant-numeric: tabular-nums; }
+  .shopgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .skin { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 10px 12px; text-align: center; background: #161e36; border: 1px solid #2c3a63; border-radius: 16px; }
+  .skin.on { border-color: #4cd47a; box-shadow: inset 0 0 0 1px #4cd47a; }
+  .skin canvas { width: 112px; height: 112px; }
+  .skin strong { font-size: 15px; }
+  .skin .gsub { min-height: 2.6em; font-size: 12px; }
+  .skin button { width: 100%; padding: 8px 10px; font-size: 14px; }
+  .skin button:disabled { cursor: default; }
+  .skin .need { min-height: 1.2em; font-size: 12px; color: #ff9b9b; }
+  #gamesPage .vhead button { white-space: nowrap; }
+  @media (max-width: 560px) { /* téléphone : en-tête des jeux sur deux lignes si besoin, libellé boutique raccourci */
+    #gamesPage .vhead { flex-wrap: wrap; row-gap: 8px; }
+    #gamesInfo { display: none; }
+    .shoptxt { display: none; }
+  }
   /* classement */
   .rtabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
   .rtab { padding: 6px 12px; font-size: 13px; font-weight: 600; color: #fff; background: #1d2640; border: 1px solid #2c3a63; border-radius: 999px; }
@@ -448,6 +469,7 @@
       <button type="button" class="plain" id="gamesBack">← Retour au chat</button>
       <strong>🎮 Jeux</strong>
       <span id="gamesInfo"></span>
+      <button type="button" class="plain" id="gShopBtn">🪙 0 · Boutique</button>
       <button type="button" class="plain rankbtn" id="gRankBtn">🏆 Classement</button>
     </div>
     <div id="gLobby" class="gwrap">
@@ -485,6 +507,39 @@
       <div class="gactions">
         <button type="button" class="plain" id="bbNew">Nouvelle partie</button>
         <button type="button" class="plain" id="bbBack">← Retour au lobby</button>
+      </div>
+    </div>
+    <div id="gFlappy" class="gwrap" hidden>
+      <div class="bbtop">
+        <div><small>Pièces</small><b id="fbCoins">0</b></div>
+        <div id="fbMsg" class="bbmsg"></div>
+        <div><small>Record</small><b id="fbBest">0</b></div>
+      </div>
+      <div class="fbarea">
+        <canvas id="fbCanvas" width="720" height="1120" aria-label="Flappy Bird"></canvas>
+        <div id="fbOver" class="bbover" hidden>
+          <strong>Partie terminée 🐦</strong>
+          <b id="fbFinal">0</b>
+          <span id="fbEarned" class="gsub"></span>
+          <span id="fbRank" class="gsub"></span>
+          <button type="button" id="fbAgain">🔁 Rejouer</button>
+          <button type="button" class="plain" id="fbShop2">🛍️ Boutique</button>
+        </div>
+      </div>
+      <p class="gnote">Clique, touche l’écran ou appuie sur Espace pour battre des ailes. Chaque tuyau passé = 1 🪙 pour la boutique de skins.</p>
+      <div class="gactions">
+        <button type="button" class="plain" id="fbShopBtn">🛍️ Skins</button>
+        <button type="button" class="plain" id="fbBack">← Retour au lobby</button>
+      </div>
+    </div>
+    <div id="gShop" class="gwrap" hidden>
+      <div class="shophead"><h2>🛍️ Boutique de skins</h2><span class="coinbadge">🪙 <span id="shopCoins">0</span></span></div>
+      <p id="shopNote" class="gnote">Ton oiseau, c’est ta tête. Gagne des 🪙 en jouant à Flappy Bird (1 tuyau = 1 🪙) pour débloquer des skins.</p>
+      <div id="shopGrid" class="shopgrid"></div>
+      <p class="gnote">Pièces et skins sont gardés sur le serveur (ils repartent à zéro si le serveur redémarre, comme le classement).</p>
+      <div class="gactions">
+        <button type="button" id="shopPlay">🐦 Jouer à Flappy Bird</button>
+        <button type="button" class="plain" id="shopBack">← Retour au lobby</button>
       </div>
     </div>
     <div id="gRoom" class="gwrap" hidden>
@@ -531,6 +586,7 @@
   </div>
 
 <script src="/blockblast.js"></script>
+<script src="/flappy.js"></script>
 <script>
   const list = document.getElementById('list');
   const form = document.getElementById('form');
@@ -1038,10 +1094,11 @@
     pong: { name: 'Pong', icon: '🏓', rule: 'Premier à 7 points. Souris, doigt ou flèches ↑ ↓.' },
     echecs: { name: 'Échecs', icon: '♞♘', rule: 'Règles complètes. Choisis ta pendule.' },
     blockblast: { name: 'BlockBlast', icon: '🧱', rule: 'Solo : pose les blocs, efface des lignes, bats le classement.', solo: true },
+    flappy: { name: 'Flappy Bird', icon: '🐦', rule: 'Solo : ton oiseau, c’est ta tête. Gagne des 🪙 pour la boutique de skins.', solo: true },
   };
   const CHESS_TIMES = [['none', 'Sans limite'], ['1+0', '1 min'], ['3+0', '3 min'], ['3+2', '3 min + 2 s'], ['5+0', '5 min'], ['10+0', '10 min'], ['15+10', '15 min + 10 s']];
   const timeLabel = (t) => (CHESS_TIMES.find((x) => x[0] === t) || [0, 'Sans limite'])[1];
-  let board = { players: [], bb: [] }; // classement envoyé par le serveur
+  let board = { players: [], bb: [], fb: [] }; // classement envoyé par le serveur
   let gView = 'lobby';                 // page ouverte dans les jeux : lobby, room, rank ou bb
   let lobby = [];   // tables et parties en cours (envoyées par le serveur)
   let room = null;  // la partie que je regarde ou joue : { id, seat, game }  (seat -1 = spectateur)
@@ -1082,7 +1139,7 @@
     const btn = mk('button', '', info.solo ? 'Jouer' : 'Créer une table');
     btn.type = 'button';
     if (info.solo) btn.dataset.solo = '1';
-    btn.addEventListener('click', () => (info.solo ? openBB() : createGame(type, type === 'echecs' ? { time: chessTime.value } : {})));
+    btn.addEventListener('click', () => (info.solo ? (type === 'flappy' ? openFlappy() : openBB()) : createGame(type, type === 'echecs' ? { time: chessTime.value } : {})));
     card.append(mk('span', 'gicon', info.icon), mk('strong', '', info.name), mk('span', 'gsub', info.rule));
     if (type === 'echecs') {
       chessTime = mk('select', 'csel');
@@ -1141,6 +1198,8 @@
 
   const gRank = document.getElementById('gRank');
   const gBB = document.getElementById('gBB');
+  const gFlappy = document.getElementById('gFlappy');
+  const gShop = document.getElementById('gShop');
   const gDraw = document.getElementById('gDraw');
   function setView(v) {
     gView = v;
@@ -1148,14 +1207,18 @@
     gRoom.hidden = v !== 'room';
     gRank.hidden = v !== 'rank';
     gBB.hidden = v !== 'bb';
+    gFlappy.hidden = v !== 'flappy';
+    gShop.hidden = v !== 'shop';
   }
   function showLobby() {
     leaveBB();
+    leaveFlappy();
     setView('lobby');
     renderLobby();
   }
   function showRoom() {
     leaveBB();
+    leaveFlappy();
     setView('room');
     gamesInfo.textContent = '';
   }
@@ -1511,7 +1574,7 @@
   const gRankBtn = document.getElementById('gRankBtn');
   const rankTabs = document.getElementById('rankTabs');
   const rankList = document.getElementById('rankList');
-  const RANK_TABS = [['all', 'Toutes les victoires'], ['morpion', 'Morpion'], ['puissance4', 'Puissance 4'], ['pong', 'Pong'], ['echecs', 'Échecs'], ['bb', 'BlockBlast']];
+  const RANK_TABS = [['all', 'Toutes les victoires'], ['morpion', 'Morpion'], ['puissance4', 'Puissance 4'], ['pong', 'Pong'], ['echecs', 'Échecs'], ['bb', 'BlockBlast'], ['fb', 'Flappy Bird']];
   let rankTab = 'all';
   const sumOf = (o) => Object.values(o || {}).reduce((a, b) => a + b, 0);
   const winsIn = (p, tab) => (tab === 'all' ? sumOf(p.w) : (p.w[tab] || 0));
@@ -1529,8 +1592,8 @@
     });
     rankList.replaceChildren();
     let rows;
-    if (rankTab === 'bb') {
-      rows = board.bb.map((p) => ({ cid: p.cid, name: p.name, big: p.score, unit: 'pts', small: '' }));
+    if (rankTab === 'bb' || rankTab === 'fb') {
+      rows = (board[rankTab] || []).map((p) => ({ cid: p.cid, name: p.name, big: p.score, unit: 'pts', small: '' }));
     } else {
       rows = board.players
         .map((p) => ({ cid: p.cid, name: p.name, w: winsIn(p, rankTab), l: lossIn(p, rankTab), d: drawIn(p, rankTab) }))
@@ -1539,7 +1602,7 @@
         .map((p) => ({ cid: p.cid, name: p.name, big: p.w, unit: p.w > 1 ? 'victoires' : 'victoire', small: 'V ' + p.w + ' · D ' + p.l + ' · N ' + p.d + ' · ' + Math.round((100 * p.w) / (p.w + p.l + p.d)) + ' %' }));
     }
     if (!rows.length) {
-      rankList.append(mk('p', 'gempty', rankTab === 'bb' ? 'Personne n’a encore de score. Lance une partie de BlockBlast !' : 'Personne n’a encore joué ici. Lance un match !'));
+      rankList.append(mk('p', 'gempty', rankTab === 'bb' ? 'Personne n’a encore de score. Lance une partie de BlockBlast !' : rankTab === 'fb' ? 'Personne n’a encore de score. Lance une partie de Flappy Bird !' : 'Personne n’a encore joué ici. Lance un match !'));
     }
     rows.slice(0, 50).forEach((r, i) => {
       const row = mk('div', 'rrow' + (r.cid === cid ? ' me' : ''));
@@ -1553,6 +1616,7 @@
   }
   function showRank() {
     leaveBB();
+    leaveFlappy();
     setView('rank');
     renderRank();
   }
@@ -1742,14 +1806,455 @@
   document.getElementById('bbNew').addEventListener('click', () => { if (!bb || bb.state.over || confirm('Recommencer ? Ta partie en cours est enregistrée telle quelle.')) newBB(); });
   document.getElementById('bbBack').addEventListener('click', showLobby);
 
+  // ----- Flappy Bird : partie locale (code identique au serveur), score et pièces vérifiés par rejeu -----
+  // Ton oiseau, c'est ta tête. Pour changer la photo : remplace HEAD_SRC (carré, JPEG ou PNG en base64).
+  const HEAD_SRC = 'data:image/jpeg;base64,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';
+  const fbCanvas = document.getElementById('fbCanvas');
+  const fctx = fbCanvas.getContext('2d');
+  const fbOver = document.getElementById('fbOver');
+  const fbCoinsEl = document.getElementById('fbCoins');
+  const fbBestEl = document.getElementById('fbBest');
+  const fbMsg = document.getElementById('fbMsg');
+  const gShopBtn = document.getElementById('gShopBtn');
+  const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+  const headImg = new Image();
+  const spriteCache = new Map();
+  headImg.addEventListener('load', () => { spriteCache.clear(); if (!gShop.hidden) renderShop(); });
+  headImg.src = HEAD_SRC;
+
+  // ----- skins : chaque skin dessine ta tête avec un anneau, une teinte et des décorations -----
+  const SPR = { S: 128, CX: 64, CY: 72, R: 38 }; // taille du sprite, centre de la tête, rayon de la tête
+  const wash = (x, mode, fill, alpha) => { x.save(); x.globalCompositeOperation = mode; x.globalAlpha = alpha === undefined ? 1 : alpha; x.fillStyle = fill; x.fillRect(0, 0, SPR.S, SPR.S); x.restore(); };
+  const vgrad = (x, stops, y0, y1) => { const g = x.createLinearGradient(0, y0 === undefined ? SPR.CY - SPR.R : y0, 0, y1 === undefined ? SPR.CY + SPR.R : y1); stops.forEach(([o, c]) => g.addColorStop(o, c)); return g; };
+  function spark(x, px, py, s, color) { // petite étoile à 4 branches
+    x.save(); x.fillStyle = color; x.shadowColor = color; x.shadowBlur = 6; x.beginPath();
+    x.moveTo(px, py - s); x.quadraticCurveTo(px, py, px + s, py); x.quadraticCurveTo(px, py, px, py + s);
+    x.quadraticCurveTo(px, py, px - s, py); x.quadraticCurveTo(px, py, px, py - s); x.fill(); x.restore();
+  }
+  function spikes(x, n, a0, a1, len, w, fill) { // flammes ou cristaux autour du haut de la tête
+    x.save(); x.fillStyle = fill;
+    for (let i = 0; i < n; i++) {
+      const a = a0 + ((a1 - a0) * i) / (n - 1), l = len * (i % 2 ? 0.7 : 1);
+      const ux = Math.cos(a), uy = Math.sin(a), px = -uy, py = ux, r0 = SPR.R + 2;
+      const bx = SPR.CX + ux * r0, by = SPR.CY + uy * r0;
+      x.beginPath();
+      x.moveTo(bx - px * w, by - py * w);
+      x.quadraticCurveTo(bx + ux * l * 0.5 - px * w * 0.2 + px * 4, by + uy * l * 0.5 - py * w * 0.2 + py * 4, bx + ux * l, by + uy * l);
+      x.quadraticCurveTo(bx + ux * l * 0.5 + px * w * 0.2 + px * 4, by + uy * l * 0.5 + py * w * 0.2 + py * 4, bx + px * w, by + py * w);
+      x.closePath(); x.fill();
+    }
+    x.restore();
+  }
+  const RAINBOW = ['#ff3b3b', '#ffb300', '#f4ff3b', '#3bff6a', '#3bd0ff', '#6a5cff', '#ff3bd0', '#ff3b3b'];
+  function ringFill(x, sk) {
+    const { CX, CY, R } = SPR;
+    if (sk.ring === 'rainbow') {
+      const g = x.createConicGradient ? x.createConicGradient(0, CX, CY) : x.createLinearGradient(CX - R, CY - R, CX + R, CY + R);
+      RAINBOW.forEach((c, i, a) => g.addColorStop(i / (a.length - 1), c));
+      return g;
+    }
+    const g = x.createLinearGradient(CX - R, CY - R, CX + R, CY + R);
+    sk.ring.forEach((c, i, a) => g.addColorStop(a.length === 1 ? 0 : i / (a.length - 1), c));
+    return g;
+  }
+
+  // Pour ajouter un skin : l'ajouter ici ET dans FLAPPY_SKINS (avec son prix) dans server.js.
+  const SKINS = [
+    { id: 'classique', name: 'Antoine', desc: 'Ta tête, au naturel.', ring: ['#ffffff', '#cfd8ee'], trail: 'puff' },
+    { id: 'golden', name: 'Golden JL Sami', desc: 'Doré de la tête aux cheveux.', ring: ['#fff3a6', '#ffc83d', '#b8860b'], glow: '#ffd54a', trail: 'gold',
+      paint: (x) => { wash(x, 'color', '#e8b923'); wash(x, 'soft-light', vgrad(x, [[0, '#fffbe0'], [1, '#7a5a00']]), 0.9); },
+      deco: (x) => { // couronne
+        x.save();
+        x.beginPath(); x.moveTo(44, 36); x.lineTo(41, 12); x.lineTo(54, 24); x.lineTo(64, 6); x.lineTo(74, 24); x.lineTo(87, 12); x.lineTo(84, 36); x.closePath();
+        x.fillStyle = vgrad(x, [[0, '#fff1a0'], [1, '#d99a0b']], 6, 36); x.fill();
+        x.lineWidth = 2; x.strokeStyle = '#8a6400'; x.stroke();
+        [[41, 12, '#ff4d6d'], [64, 6, '#4cc9f0'], [87, 12, '#ff4d6d']].forEach(([px, py, c]) => { x.beginPath(); x.arc(px, py, 3.2, 0, 7); x.fillStyle = c; x.fill(); });
+        x.restore();
+      } },
+    { id: 'neon', name: 'Neon JL Sami', desc: 'Lumière cyan et rose.', ring: ['#00f5ff', '#ff2bd6'], glow: '#18f0ff', trail: 'neon',
+      paint: (x) => { wash(x, 'color', vgrad(x, [[0, '#00f5ff'], [1, '#ff2bd6']]), 0.85); wash(x, 'screen', 'rgba(255,43,214,.12)'); } },
+    { id: 'galaxy', name: 'Galaxy JL Sami', desc: 'Un morceau d’univers.', ring: ['#7b2ff7', '#2f6bff', '#f107a3'], glow: '#8a5cff', trail: 'stars',
+      paint: (x) => {
+        wash(x, 'color', vgrad(x, [[0, '#6a2cff'], [0.5, '#2f6bff'], [1, '#f107a3']]));
+        const g = x.createRadialGradient(82, 62, 2, 82, 62, 40); g.addColorStop(0, 'rgba(255,120,255,.6)'); g.addColorStop(1, 'rgba(255,120,255,0)');
+        wash(x, 'screen', g);
+        x.fillStyle = '#fff';
+        [[40, 52, 1.6], [88, 46, 1.3], [96, 88, 1.8], [52, 100, 1.4], [70, 62, 1.1], [34, 84, 1.2], [84, 74, 1.5], [60, 42, 1.2], [100, 64, 1], [46, 74, 1]]
+          .forEach(([px, py, r]) => { x.beginPath(); x.arc(px, py, r, 0, 7); x.fill(); });
+      },
+      deco: (x) => { spark(x, 24, 40, 7, '#ffffff'); spark(x, 106, 98, 6, '#c9b6ff'); spark(x, 104, 38, 4, '#ffffff'); } },
+    { id: 'feu', name: 'Fire JL Sami', desc: 'Ça chauffe !', ring: ['#ffdf5d', '#ff7a18', '#d7260e'], glow: '#ff6a00', trail: 'fire',
+      paint: (x) => { wash(x, 'color', vgrad(x, [[0, '#ffe259'], [0.5, '#ff7a18'], [1, '#b30000']]), 0.9); wash(x, 'screen', 'rgba(255,120,0,.15)'); },
+      back: (x) => spikes(x, 7, -2.75, -0.39, 30, 8, vgrad(x, [[0, '#ffe259'], [0.5, '#ff8a18'], [1, '#d7260e']], 4, 44)) },
+    { id: 'glace', name: 'Ice JL Sami', desc: 'Givré, mais cool.', ring: ['#ffffff', '#9be7ff', '#4aa8ff'], glow: '#9be7ff', trail: 'snow',
+      paint: (x) => { wash(x, 'color', '#8fdcff', 0.8); wash(x, 'screen', 'rgba(255,255,255,.22)'); },
+      back: (x) => spikes(x, 6, -2.6, -0.54, 24, 6, vgrad(x, [[0, '#ffffff'], [1, '#79cfff']], 6, 44)) },
+    { id: 'diamant', name: 'Diamond JL Sami', desc: 'Taillé dans un diamant.', ring: ['#ffffff', '#b9f2ff', '#ffffff'], glow: '#c8f7ff', trail: 'sparkle',
+      paint: (x) => {
+        wash(x, 'color', '#bfeaff', 0.6);
+        for (let i = 0; i < 8; i++) {
+          const a0 = (i * Math.PI) / 4, a1 = a0 + Math.PI / 4;
+          x.beginPath(); x.moveTo(SPR.CX, SPR.CY); x.lineTo(SPR.CX + Math.cos(a0) * 60, SPR.CY + Math.sin(a0) * 60); x.lineTo(SPR.CX + Math.cos(a1) * 60, SPR.CY + Math.sin(a1) * 60); x.closePath();
+          x.fillStyle = i % 2 ? 'rgba(255,255,255,.26)' : 'rgba(255,255,255,0)'; x.fill();
+        }
+      },
+      deco: (x) => { spark(x, 24, 44, 8, '#ffffff'); spark(x, 106, 100, 7, '#bff1ff'); spark(x, 100, 36, 5, '#ffffff'); } },
+    { id: 'arcenciel', name: 'Rainbow JL Sami', desc: 'Toutes les couleurs.', ring: 'rainbow', glow: '#ffffff', trail: 'rainbow',
+      paint: (x) => { wash(x, 'soft-light', vgrad(x, [[0, '#ff3b3b'], [0.25, '#ffd23b'], [0.5, '#3bff6a'], [0.75, '#3bd0ff'], [1, '#b05cff']]), 0.85); },
+      deco: (x) => { spark(x, 22, 46, 6, '#ffffff'); spark(x, 106, 96, 6, '#ffffff'); } },
+  ];
+  const skinById = (id) => SKINS.find((s) => s.id === id) || SKINS[0];
+
+  function buildSprite(sk) {
+    const c = document.createElement('canvas');
+    c.width = c.height = SPR.S;
+    const x = c.getContext('2d'), { CX, CY, R } = SPR;
+    if (sk.back) sk.back(x);
+    x.save(); // halo + anneau
+    if (sk.glow) { x.shadowColor = sk.glow; x.shadowBlur = 14; }
+    x.beginPath(); x.arc(CX, CY, R + 5, 0, 7); x.fillStyle = ringFill(x, sk); x.fill();
+    x.restore();
+    x.save(); // la tête (photo) dans un cercle
+    x.beginPath(); x.arc(CX, CY, R, 0, 7); x.clip();
+    x.fillStyle = '#9ec9ef'; x.fillRect(0, 0, SPR.S, SPR.S);
+    if (headImg.complete && headImg.naturalWidth) x.drawImage(headImg, CX - R, CY - R, R * 2, R * 2);
+    if (sk.paint) sk.paint(x);
+    x.restore();
+    if (sk.deco) sk.deco(x);
+    return c;
+  }
+  function spriteFor(id) {
+    let c = spriteCache.get(id);
+    if (!c) {
+      c = buildSprite(skinById(id));
+      if (headImg.complete && headImg.naturalWidth) spriteCache.set(id, c); // on ne garde que les sprites avec la vraie photo
+    }
+    return c;
+  }
+
+  // ----- pièces et boutique (le serveur garde les comptes) -----
+  let wallet = { coins: 0, owned: ['classique'], skin: 'classique', best: 0, prices: {} };
+  let fb = null;     // partie en cours : { state, run, flaps, started, over, submitted, credited, ... }
+  let fbBest = Number(localStorage.getItem('fbBest') || 0);
+
+  async function fbApi(body, retry) {
+    try {
+      const res = await fetch('/flappy', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cid, key, ...body }),
+      });
+      if (res.status === 429 && !retry) { await sleep(250); return fbApi(body, true); }
+      const text = await res.text();
+      return { status: res.status, data: text ? JSON.parse(text) : null };
+    } catch (err) {
+      return { status: 0, data: null };
+    }
+  }
+  function updateCoinUI() {
+    const pending = fb && fb.state && !fb.credited ? fb.state.score : 0; // pièces de la partie en cours, pas encore créditées
+    gShopBtn.replaceChildren('🪙 ' + wallet.coins, mk('span', 'shoptxt', ' · Boutique'));
+    gShopBtn.title = 'Boutique de skins';
+    fbCoinsEl.textContent = wallet.coins + pending;
+    document.getElementById('shopCoins').textContent = wallet.coins;
+  }
+  function applyWallet(w) {
+    wallet = { ...wallet, ...w };
+    if (wallet.best > fbBest) { fbBest = wallet.best; localStorage.setItem('fbBest', String(fbBest)); }
+    updateCoinUI();
+  }
+  async function refreshWallet() {
+    for (let i = 0; i < 4; i++) {
+      const r = await fbApi({ action: 'wallet' });
+      if (r.status === 200) { applyWallet(r.data); return true; }
+      if (r.status !== 403) return false;
+      await sleep(700); // la page n'est peut-être pas encore présentée au serveur
+    }
+    return false;
+  }
+
+  // ----- la partie -----
+  const STEP = 1000 / 60;
+  const fbParts = [];
+  let fbRaf = 0, fbLast = 0, fbAcc = 0, fbMsgTimer = 0;
+
+  function fbFlash(text) {
+    fbMsg.textContent = text;
+    clearTimeout(fbMsgTimer);
+    fbMsgTimer = setTimeout(() => { fbMsg.textContent = ''; }, 1800);
+  }
+  function startFbLoop() { if (!fbRaf) { fbLast = performance.now(); fbRaf = requestAnimationFrame(fbLoop); } }
+  function stopFbLoop() { if (fbRaf) cancelAnimationFrame(fbRaf); fbRaf = 0; }
+
+  function openFlappy() {
+    if (!window.FB) { alert('Flappy Bird n’a pas pu se charger, recharge la page.'); return; }
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    setView('flappy');
+    newFlappy().then(() => sleep(150)).then(refreshWallet).then(() => { fbBestEl.textContent = fbBest; }); // appels espacés : le serveur limite la fréquence
+  }
+  async function newFlappy() {
+    fbOver.hidden = true;
+    fbMsg.textContent = '';
+    fb = { loading: true, state: null };
+    fbParts.length = 0;
+    startFbLoop();
+    let r = await fbApi({ action: 'start' });
+    if (r.status === 403) { await sleep(700); r = await fbApi({ action: 'start' }); }
+    if (r.status !== 200) {
+      fb = null; stopFbLoop();
+      alert('Impossible de démarrer une partie pour le moment.');
+      if (gView === 'flappy') { setView('lobby'); renderLobby(); }
+      return;
+    }
+    fb = {
+      loading: false, state: FB.create(r.data.seed), run: r.data.run, flaps: [], started: false, over: false,
+      submitted: false, credited: false, pending: false, lastFlap: -10, shake: 0, flash: 0, yDead: 0, vDead: 0, spin: 0,
+    };
+    fbBestEl.textContent = fbBest;
+    updateCoinUI();
+  }
+  function fbTap() {
+    if (!fb || fb.loading || fb.over || gamesPage.hidden || gView !== 'flappy') return;
+    if (!fb.started) { fb.started = true; fbAcc = 0; fbLast = performance.now(); }
+    fb.pending = true; // le saut est pris en compte au prochain tick
+  }
+
+  function spawnTrail(kind, px, py, tick) {
+    if (!kind) return;
+    const r = Math.random;
+    const t = {
+      puff: { life: 16, size: 3 + r() * 2, color: '#ffffff' },
+      gold: { life: 28, size: 2.4 + r() * 2, color: r() < 0.5 ? '#ffd54a' : '#fff3a6', add: true },
+      neon: { life: 24, size: 3 + r() * 2, color: r() < 0.5 ? '#18f0ff' : '#ff2bd6', add: true },
+      stars: { life: 36, size: 1.5 + r() * 2, color: r() < 0.5 ? '#ffffff' : '#b79bff', add: true },
+      fire: { life: 22, size: 4 + r() * 3, color: ['#ffdf5d', '#ff9a1a', '#ff4d00'][Math.floor(r() * 3)], add: true, vy: -0.8 - r() },
+      snow: { life: 38, size: 2 + r() * 2.2, color: '#ffffff', vy: 0.5 + r() * 0.6 },
+      sparkle: { life: 24, size: 2 + r() * 2.5, color: r() < 0.5 ? '#ffffff' : '#bff1ff', add: true },
+      rainbow: { life: 26, size: 4.5, color: 'hsl(' + ((tick * 12) % 360) + ',95%,60%)', add: true },
+    }[kind];
+    fbParts.push({ x: px - 12 + r() * 6, y: py + (r() - 0.5) * 14, vx: -FB.SPEED - r() * 0.6, vy: (r() - 0.5) * 0.6, age: 0, ...t });
+    if (fbParts.length > 140) fbParts.splice(0, fbParts.length - 140);
+  }
+  function burst(px, py, kind) {
+    for (let i = 0; i < 18; i++) {
+      const a = Math.random() * 6.283, v = 1 + Math.random() * 3;
+      fbParts.push({ x: px, y: py, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, life: 30, size: 2 + Math.random() * 3, color: kind === 'fire' ? '#ff9a1a' : '#ffffff', add: kind === 'fire' });
+    }
+  }
+
+  function fbTick() {
+    const s = fb.state;
+    let flap = false;
+    if (fb.pending) {
+      fb.pending = false;
+      if (s.tick - fb.lastFlap >= 3) { flap = true; fb.flaps.push(s.tick); fb.lastFlap = s.tick; } // même règle que le serveur
+    }
+    const before = s.score;
+    FB.step(s, flap);
+    const sk = skinById(wallet.skin);
+    spawnTrail(sk.trail, FB.BX, s.y, s.tick);
+    for (const p of fbParts) { p.x += p.vx; p.y += p.vy; p.age++; }
+    for (let i = fbParts.length - 1; i >= 0; i--) if (fbParts[i].age >= fbParts[i].life) fbParts.splice(i, 1);
+    if (s.score > before) {
+      updateCoinUI();
+      if (s.score === fbBest + 1 && fbBest > 0) fbFlash('🏅 Nouveau record !');
+    }
+    if (s.over) endFlappy();
+  }
+  function fbLoop(now) {
+    fbRaf = 0;
+    if (gamesPage.hidden || gView !== 'flappy') return;
+    if (fb && !fb.loading && fb.started && !fb.over) {
+      fbAcc += Math.min(100, now - fbLast); // si l'onglet était caché, le jeu ne « rattrape » pas le temps perdu
+      while (fbAcc >= STEP && !fb.over) { fbAcc -= STEP; fbTick(); }
+    }
+    fbLast = now;
+    drawFlappy(now);
+    fbRaf = requestAnimationFrame(fbLoop);
+  }
+
+  async function settleFlappy(f) { // envoie la partie au serveur, qui la rejoue et crédite les pièces
+    if (!f || f.submitted || !f.flaps || !f.flaps.length) return null;
+    f.submitted = true;
+    const r = await fbApi({ action: 'submit', run: f.run, flaps: f.flaps, ticks: f.state.tick });
+    f.credited = true;
+    if (r.status === 200) applyWallet({ coins: r.data.coins, best: r.data.best });
+    else updateCoinUI();
+    return r;
+  }
+  async function endFlappy() {
+    const f = fb, s = f.state;
+    f.over = true; f.shake = 14; f.flash = 1; f.yDead = s.y; f.vDead = -3;
+    burst(FB.BX, s.y, skinById(wallet.skin).trail);
+    document.getElementById('fbFinal').textContent = s.score;
+    document.getElementById('fbEarned').textContent = 'Enregistrement…';
+    document.getElementById('fbRank').textContent = '';
+    setTimeout(() => { if (fb === f && gView === 'flappy') fbOver.hidden = false; }, 550);
+    if (s.score > fbBest) { fbBest = s.score; localStorage.setItem('fbBest', String(fbBest)); }
+    fbBestEl.textContent = fbBest;
+    const r = await settleFlappy(f);
+    const earned = document.getElementById('fbEarned'), rank = document.getElementById('fbRank');
+    if (r && r.status === 200) {
+      earned.textContent = r.data.earned ? '+' + r.data.earned + ' 🪙 · tu as ' + r.data.coins + ' 🪙' : 'Aucune pièce cette fois · tu as ' + r.data.coins + ' 🪙';
+      rank.textContent = 'Ton record : ' + r.data.best + ' · ' + r.data.rank + (r.data.rank === 1 ? 'er' : 'e') + ' au classement';
+    } else {
+      earned.textContent = 'Score non enregistré (connexion ?)';
+    }
+  }
+  function leaveFlappy() { // on quitte la page : la partie en cours compte quand même
+    stopFbLoop();
+    if (fb && fb.started && !fb.over) { fb.over = true; settleFlappy(fb); }
+  }
+
+  // ----- dessin -----
+  function fbCloud(ctx, x, y, k) {
+    [[0, 0, 18], [20, -8, 22], [44, 0, 18], [22, 6, 16]].forEach(([dx, dy, r]) => { ctx.beginPath(); ctx.arc(x + dx * k, y + dy * k, r * k, 0, 6.3); ctx.fill(); });
+  }
+  function fbPipe(ctx, x, y, h, capAtBottom) {
+    if (h <= 0) return;
+    const PW = FB.PW, g = ctx.createLinearGradient(x, 0, x + PW, 0);
+    g.addColorStop(0, '#3b7d17'); g.addColorStop(0.28, '#8fe34a'); g.addColorStop(0.7, '#5db52a'); g.addColorStop(1, '#3b7d17');
+    ctx.fillStyle = g; ctx.strokeStyle = '#2f5e12'; ctx.lineWidth = 2;
+    ctx.fillRect(x + 4, y, PW - 8, h); ctx.strokeRect(x + 4, y, PW - 8, h);
+    const cy = capAtBottom ? y + h - 24 : y;
+    ctx.fillRect(x, cy, PW, 24); ctx.strokeRect(x, cy, PW, 24);
+  }
+  function drawFlappy(now) {
+    const ctx = fctx, W = FB.W, H = FB.H, G = FB.GROUND, PW = FB.PW, GAP = FB.GAP;
+    const s = fb && fb.state, run = !!(s && fb.started && !fb.over);
+    const a = run ? Math.min(1, fbAcc / STEP) : 1; // entre deux ticks, on lisse le mouvement
+    const dist = s ? (run ? s.pdist + (s.dist - s.pdist) * a : s.dist) : 0;
+    const scroll = dist;
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
+    ctx.save();
+    if (fb && fb.shake > 0) { ctx.translate((Math.random() - 0.5) * fb.shake * 0.7, (Math.random() - 0.5) * fb.shake * 0.7); fb.shake--; }
+    // ciel, nuages, collines
+    const sky = ctx.createLinearGradient(0, 0, 0, G); sky.addColorStop(0, '#5fb8f5'); sky.addColorStop(1, '#c6ecff');
+    ctx.fillStyle = sky; ctx.fillRect(-20, -20, W + 40, H + 40);
+    ctx.fillStyle = 'rgba(255,255,255,.8)';
+    for (let i = 0; i < 5; i++) fbCloud(ctx, ((i * 150 - scroll * 0.25) % 750 + 750) % 750 - 110, 60 + ((i * 53) % 190), 0.8 + (i % 3) * 0.25);
+    ctx.fillStyle = '#a5e6a0';
+    for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(((i * 170 - scroll * 0.45) % 850 + 850) % 850 - 170, G, 95 + (i % 2) * 25, Math.PI, 0); ctx.fill(); }
+    // tuyaux
+    if (s) {
+      for (const p of s.pipes) {
+        const sx = p.x - dist, top = p.gap - GAP / 2, bot = p.gap + GAP / 2;
+        if (sx > W + 10 || sx + PW < -10) continue;
+        fbPipe(ctx, sx, 0, top, true);
+        fbPipe(ctx, sx, bot, G - bot, false);
+      }
+    }
+    // sol
+    ctx.fillStyle = '#ded895'; ctx.fillRect(-20, G, W + 40, H - G + 20);
+    ctx.fillStyle = '#7ed957'; ctx.fillRect(-20, G, W + 40, 16);
+    ctx.fillStyle = '#5cb83a';
+    const off = scroll % 28;
+    for (let x = -off - 28; x < W + 28; x += 28) { ctx.beginPath(); ctx.moveTo(x, G); ctx.lineTo(x + 14, G); ctx.lineTo(x + 2, G + 16); ctx.lineTo(x - 12, G + 16); ctx.fill(); }
+    ctx.fillStyle = '#c9c179'; ctx.fillRect(-20, G + 16, W + 40, 4);
+    // traînée
+    for (const p of fbParts) {
+      const k = 1 - p.age / p.life;
+      ctx.globalAlpha = Math.max(0, k);
+      ctx.globalCompositeOperation = p.add ? 'lighter' : 'source-over';
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (0.4 + 0.6 * k), 0, 6.3); ctx.fill();
+    }
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    // l'oiseau = ta tête
+    if (fb && !fb.loading) {
+      const sprite = spriteFor(wallet.skin), k = 24 / SPR.R;
+      let by, ang;
+      if (!fb.started) { by = 245 + Math.sin(now / 220) * 7; ang = Math.sin(now / 220) * 0.08; }
+      else if (fb.over) {
+        if (fb.yDead < G - FB.R) { fb.vDead += 0.6; fb.yDead = Math.min(G - FB.R, fb.yDead + fb.vDead); fb.spin += 0.12; }
+        by = fb.yDead; ang = Math.min(1.4, 0.6 + fb.spin);
+      } else { by = s.py + (s.y - s.py) * a; ang = Math.max(-0.45, Math.min(1.2, s.vy * 0.07)); }
+      ctx.save();
+      ctx.translate(FB.BX, by); ctx.rotate(ang);
+      ctx.drawImage(sprite, -SPR.CX * k, -SPR.CY * k, SPR.S * k, SPR.S * k);
+      ctx.restore();
+    }
+    // textes
+    ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+    const label = (txt, y, size) => { ctx.font = '800 ' + size + 'px "Segoe UI", system-ui, sans-serif'; ctx.lineWidth = size / 7; ctx.strokeStyle = '#243049'; ctx.strokeText(txt, W / 2, y); ctx.fillStyle = '#fff'; ctx.fillText(txt, W / 2, y); };
+    if (!fb || fb.loading) label('…', 280, 40);
+    else if (!fb.started) { label('Touche pour voler', 330, 26); label('(ou Espace)', 362, 18); }
+    else label(String(s.score), 92, 58);
+    ctx.restore();
+    if (fb && fb.flash > 0) { ctx.fillStyle = 'rgba(255,255,255,' + fb.flash * 0.7 + ')'; ctx.fillRect(0, 0, W, H); fb.flash = Math.max(0, fb.flash - 0.12); }
+  }
+
+  fbCanvas.addEventListener('pointerdown', (e) => { e.preventDefault(); fbTap(); });
+  document.addEventListener('keydown', (e) => {
+    if (gamesPage.hidden || gView !== 'flappy' || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    if (e.code === 'Space' || e.key === 'ArrowUp') { e.preventDefault(); if (!e.repeat) fbTap(); }
+  });
+  document.addEventListener('keyup', (e) => {
+    if (!gamesPage.hidden && gView === 'flappy' && e.code === 'Space' && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) e.preventDefault();
+  });
+  document.getElementById('fbAgain').addEventListener('click', newFlappy);
+  document.getElementById('fbBack').addEventListener('click', showLobby);
+  document.getElementById('fbShopBtn').addEventListener('click', showShop);
+  document.getElementById('fbShop2').addEventListener('click', showShop);
+
+  // ----- boutique de skins -----
+  function showShop() {
+    leaveBB(); leaveFlappy();
+    setView('shop');
+    renderShop();
+    refreshWallet().then(() => { if (gView === 'shop') renderShop(); });
+  }
+  function shopNote(text) { document.getElementById('shopNote').textContent = text; }
+  function renderShop() {
+    updateCoinUI();
+    const grid = document.getElementById('shopGrid');
+    grid.replaceChildren();
+    SKINS.forEach((sk) => {
+      const known = Object.prototype.hasOwnProperty.call(wallet.prices, sk.id);
+      const price = known ? wallet.prices[sk.id] : 0;
+      const owned = wallet.owned.includes(sk.id), on = wallet.skin === sk.id;
+      const card = mk('div', 'skin' + (on ? ' on' : ''));
+      const cv = mk('canvas');
+      cv.width = cv.height = SPR.S;
+      cv.getContext('2d').drawImage(spriteFor(sk.id), 0, -4);
+      const need = mk('span', 'need');
+      const btn = mk('button');
+      btn.type = 'button';
+      if (on) { btn.textContent = '✓ Équipé'; btn.disabled = true; btn.className = 'plain'; }
+      else if (owned) { btn.textContent = 'Équiper'; btn.className = 'plain'; btn.addEventListener('click', () => shopAct('equip', sk, btn)); }
+      else if (!known) { btn.textContent = '…'; btn.disabled = true; }
+      else {
+        btn.textContent = '🪙 ' + price + ' · Acheter';
+        if (wallet.coins < price) { btn.disabled = true; need.textContent = 'Il te manque ' + (price - wallet.coins) + ' 🪙'; }
+        else btn.addEventListener('click', () => shopAct('buy', sk, btn));
+      }
+      card.append(cv, mk('strong', '', sk.name), mk('span', 'gsub', sk.desc), need, btn);
+      grid.append(card);
+    });
+  }
+  async function shopAct(action, sk, btn) {
+    btn.disabled = true;
+    const r = await fbApi({ action, skin: sk.id });
+    if (r.status === 200) { applyWallet(r.data); shopNote(action === 'buy' ? '🎉 ' + sk.name + ' acheté et équipé !' : sk.name + ' équipé.'); }
+    else if (r.status === 402) shopNote('Pas assez de pièces : il te manque ' + r.data.need + ' 🪙. Joue à Flappy Bird pour en gagner !');
+    else { await refreshWallet(); shopNote('Oups, ça n’a pas marché. Réessaie dans un instant.'); }
+    if (gView === 'shop') renderShop();
+  }
+  document.getElementById('shopPlay').addEventListener('click', openFlappy);
+  document.getElementById('shopBack').addEventListener('click', showLobby);
+  gShopBtn.addEventListener('click', showShop);
+
   function openGames() {
     gamesPage.hidden = false;
+    refreshWallet();
     if (room) { showRoom(); renderRoom(); }
     else if (gView === 'bb' && bb) setView('bb');
     else if (gView === 'rank') showRank();
+    else if (gView === 'shop') showShop();
     else showLobby();
   }
-  function closeGames() { gamesPage.hidden = true; } // la partie reste ouverte, on peut la reprendre
+  function closeGames() { leaveFlappy(); gamesPage.hidden = true; } // les parties à deux restent ouvertes ; Flappy est enregistré en quittant
   gamesBtn.addEventListener('click', openGames);
   document.getElementById('gamesBack').addEventListener('click', closeGames);
   document.addEventListener('keydown', (e) => {

@@ -606,7 +606,7 @@ function freezeClock(g) {
 // ---------- Classement (victoires) ----------
 // Les résultats sont gardés dans classement.json (sur Render gratuit, ce fichier disparaît quand le serveur redémarre).
 const STATS_FILE = path.join(__dirname, 'classement.json');
-const stats = new Map(); // cid -> { name, w: {jeu: n}, l: {...}, d: {...}, bb: meilleur score }
+const stats = new Map(); // cid -> { name, w: {jeu: n}, l: {...}, d: {...}, bb: meilleur score BlockBlast, fb: meilleur score Flappy, coins, owned: [skins], skin }
 let statsTimer = null;
 
 try {
@@ -623,7 +623,7 @@ function saveStatsSoon() {
 }
 function statEntry(cid, name) {
   let e = stats.get(cid);
-  if (!e) { e = { name, w: {}, l: {}, d: {}, bb: 0 }; stats.set(cid, e); }
+  if (!e) { e = { name, w: {}, l: {}, d: {}, bb: 0, fb: 0, coins: 0, owned: ['classique'], skin: 'classique' }; stats.set(cid, e); }
   e.name = name;
   return e;
 }
@@ -634,11 +634,12 @@ function renameStat(cid, name) {
 const sumOf = (o) => Object.values(o).reduce((a, b) => a + b, 0);
 
 function leaderboardView() {
-  const all = [...stats].map(([cid, e]) => ({ cid, name: e.name, w: e.w, l: e.l, d: e.d, bb: e.bb }));
+  const all = [...stats].map(([cid, e]) => ({ cid, name: e.name, w: e.w, l: e.l, d: e.d, bb: e.bb, fb: e.fb || 0 }));
   return {
-    players: all.filter((p) => sumOf(p.w) + sumOf(p.l) + sumOf(p.d) > 0).map(({ bb, ...p }) => p)
+    players: all.filter((p) => sumOf(p.w) + sumOf(p.l) + sumOf(p.d) > 0).map(({ bb, fb, ...p }) => p)
       .sort((a, b) => sumOf(b.w) - sumOf(a.w) || sumOf(a.l) - sumOf(b.l)).slice(0, 100),
     bb: all.filter((p) => p.bb > 0).map((p) => ({ cid: p.cid, name: p.name, score: p.bb })).sort((a, b) => b.score - a.score).slice(0, 30),
+    fb: all.filter((p) => p.fb > 0).map((p) => ({ cid: p.cid, name: p.name, score: p.fb })).sort((a, b) => b.score - a.score).slice(0, 30),
   };
 }
 
@@ -763,6 +764,155 @@ function handleBlockBlast(data) {
     if (state.score > e.bb) { e.bb = state.score; saveStatsSoon(); broadcast('leaderboard', leaderboardView()); }
     const rank = [...stats.values()].filter((x) => x.bb > e.bb).length + 1;
     return { code: 200, body: { score: state.score, best: e.bb, rank } };
+  }
+  return { code: 400, body: {} };
+}
+
+// ---------- Flappy Bird (code partagé : joué dans le navigateur, rejoué par le serveur pour vérifier le score) ----------
+// Le jeu avance par « ticks » de 1/60 s, sans aléatoire autre que la graine : mêmes appuis = même partie.
+// Le navigateur envoie la liste des ticks où tu as sauté ; le serveur rejoue la partie et calcule le score ET les pièces gagnées.
+function createFlappy() {
+  var W = 360, H = 560, GROUND = 490;            // taille de la scène et hauteur du sol
+  var BX = 90, R = 17;                           // position de l'oiseau et rayon de sa zone de choc
+  var G = 0.42, FLAP = -7.2, MAXV = 10;          // gravité, force d'un saut, vitesse de chute max
+  var SPEED = 2.6, PW = 58, GAP = 140, SPACING = 200, FIRST = 330; // tuyaux
+  var LO = GAP / 2 + 50, HI = GROUND - GAP / 2 - 50;               // centre du trou : limites haute et basse
+  function rand(s) {
+    s.rng = (s.rng + 0x6D2B79F5) >>> 0;
+    var t = s.rng;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  function fill(s) { // fabrique les tuyaux à venir
+    while (FIRST + s.made * SPACING < s.dist + W + SPACING) {
+      var c = Math.max(LO, Math.min(HI, s.lastGap + Math.floor(rand(s) * 301) - 150));
+      s.lastGap = c;
+      s.pipes.push({ x: FIRST + s.made * SPACING, gap: c, passed: false });
+      s.made++;
+    }
+  }
+  function create(seed) {
+    var s = { rng: seed >>> 0, y: 245, py: 245, vy: 0, dist: 0, pdist: 0, tick: 0, score: 0, over: false, pipes: [], made: 0, lastGap: 245 };
+    fill(s);
+    return s;
+  }
+  function hit(cx, cy, rx, ry, rw, rh) { // cercle contre rectangle
+    var nx = Math.max(rx, Math.min(cx, rx + rw)), ny = Math.max(ry, Math.min(cy, ry + rh));
+    var dx = cx - nx, dy = cy - ny;
+    return dx * dx + dy * dy < R * R;
+  }
+  function step(s, flap) { // un tick de jeu
+    if (s.over) return;
+    if (flap) s.vy = FLAP;
+    s.vy = Math.min(MAXV, s.vy + G);
+    s.py = s.y; s.pdist = s.dist;
+    s.y += s.vy;
+    s.dist += SPEED;
+    s.tick++;
+    if (s.y < R) { s.y = R; if (s.vy < 0) s.vy = 0; } // plafond : on ne passe pas au-dessus
+    fill(s);
+    for (var i = 0; i < s.pipes.length; i++) {
+      var p = s.pipes[i], sx = p.x - s.dist;
+      if (!p.passed && sx + PW / 2 < BX) { p.passed = true; s.score++; }
+      if (sx - R < BX && BX < sx + PW + R) {
+        if (hit(BX, s.y, sx, 0, PW, p.gap - GAP / 2) || hit(BX, s.y, sx, p.gap + GAP / 2, PW, GROUND - (p.gap + GAP / 2))) s.over = true;
+      }
+    }
+    if (s.y + R >= GROUND) { s.y = GROUND - R; s.over = true; }
+    while (s.pipes.length && s.pipes[0].x - s.dist + PW < -20) s.pipes.shift();
+  }
+  function replay(seed, flaps, ticks) { // rejoue une partie complète (utilisé par le serveur)
+    var s = create(seed), fi = 0;
+    for (var t = 0; t < ticks && !s.over; t++) {
+      var f = false;
+      if (fi < flaps.length && flaps[fi] === t) { f = true; fi++; }
+      step(s, f);
+    }
+    return s;
+  }
+  return { W: W, H: H, GROUND: GROUND, BX: BX, R: R, PW: PW, GAP: GAP, SPEED: SPEED, create: create, step: step, replay: replay };
+}
+const FB = createFlappy();
+const fbRuns = new Map(); // numéro de partie -> { cid, seed, at }
+
+// Boutique : le serveur est seul juge des prix et des pièces (impossible de se donner des skins).
+// Pour changer un prix ou ajouter un skin : modifier cette liste (et la liste SKINS du navigateur dans index.html).
+const FLAPPY_SKINS = { classique: 0, golden: 30, neon: 60, galaxy: 100, feu: 150, glace: 150, diamant: 300, arcenciel: 500 };
+const isSkin = (id) => Object.prototype.hasOwnProperty.call(FLAPPY_SKINS, id);
+
+function walletOf(e) { // remet d'aplomb la fiche d'un joueur (anciennes fiches sans pièces)
+  if (typeof e.fb !== 'number') e.fb = 0;
+  if (typeof e.coins !== 'number' || !(e.coins >= 0)) e.coins = 0;
+  e.owned = Array.isArray(e.owned) ? e.owned.filter(isSkin) : [];
+  if (!e.owned.includes('classique')) e.owned.unshift('classique');
+  if (typeof e.skin !== 'string' || !e.owned.includes(e.skin)) e.skin = 'classique';
+  return e;
+}
+const walletView = (e) => ({ coins: e.coins, owned: e.owned, skin: e.skin, best: e.fb, prices: FLAPPY_SKINS });
+
+function handleFlappy(data) {
+  const cid = String(data.cid || '');
+  const id = identities.get(cid);
+  if (!id || id.key !== String(data.key || '')) return { code: 403, body: { error: 'Identité inconnue, recharge la page.' } };
+  const now = Date.now();
+  for (const [run, v] of fbRuns) if (now - v.at > 6 * 3600 * 1000) fbRuns.delete(run);
+  const e = walletOf(statEntry(cid, id.name));
+
+  if (data.action === 'wallet') return { code: 200, body: walletView(e) };
+
+  if (data.action === 'start') {
+    if ([...fbRuns.values()].filter((v) => v.cid === cid).length >= 5) {
+      for (const [run, v] of fbRuns) if (v.cid === cid) { fbRuns.delete(run); break; } // on libère la plus ancienne
+    }
+    const run = crypto.randomBytes(8).toString('hex');
+    const seed = crypto.randomBytes(4).readUInt32LE(0);
+    fbRuns.set(run, { cid, seed, at: now });
+    return { code: 200, body: { run, seed } };
+  }
+
+  if (data.action === 'submit') {
+    const info = fbRuns.get(String(data.run));
+    const flaps = data.flaps, ticks = data.ticks;
+    if (!info || info.cid !== cid || !Array.isArray(flaps) || !Number.isInteger(ticks) || ticks < 1 || ticks > 108000 || flaps.length > 8000) {
+      return { code: 400, body: { error: 'Partie inconnue.' } };
+    }
+    // sauts : entiers croissants, au moins 3 ticks (≈ 50 ms) entre deux sauts, tous dans la partie
+    let last = -10;
+    for (const f of flaps) {
+      if (!Number.isInteger(f) || f < 0 || f >= ticks || f - last < 3) { fbRuns.delete(String(data.run)); return { code: 400, body: { error: 'Partie invalide.' } }; }
+      last = f;
+    }
+    // on ne peut pas jouer plus vite que le temps réel (marge de 1,5 s)
+    if (ticks * 1000 / 60 > now - info.at + 1500) { fbRuns.delete(String(data.run)); return { code: 400, body: { error: 'Partie invalide.' } }; }
+    fbRuns.delete(String(data.run));
+    const state = FB.replay(info.seed, flaps, ticks); // le serveur rejoue la partie : un faux score est impossible
+    const earned = state.score;                       // 1 pièce par tuyau passé
+    e.coins += earned;
+    if (state.score > e.fb) { e.fb = state.score; broadcast('leaderboard', leaderboardView()); }
+    saveStatsSoon();
+    const rank = [...stats.values()].filter((x) => (x.fb || 0) > e.fb).length + 1;
+    return { code: 200, body: { score: state.score, best: e.fb, rank, earned, coins: e.coins } };
+  }
+
+  if (data.action === 'buy') {
+    const skin = String(data.skin || '');
+    if (!isSkin(skin)) return { code: 400, body: { error: 'Skin inconnu.' } };
+    if (e.owned.includes(skin)) return { code: 409, body: { error: 'Tu as déjà ce skin.' } };
+    if (e.coins < FLAPPY_SKINS[skin]) return { code: 402, body: { error: 'Pas assez de pièces.', need: FLAPPY_SKINS[skin] - e.coins } };
+    e.coins -= FLAPPY_SKINS[skin];
+    e.owned.push(skin);
+    e.skin = skin; // un skin acheté est équipé tout de suite
+    saveStatsSoon();
+    return { code: 200, body: walletView(e) };
+  }
+
+  if (data.action === 'equip') {
+    const skin = String(data.skin || '');
+    if (!isSkin(skin) || !e.owned.includes(skin)) return { code: 403, body: { error: 'Skin non possédé.' } };
+    e.skin = skin;
+    saveStatsSoon();
+    return { code: 200, body: walletView(e) };
   }
   return { code: 400, body: {} };
 }
@@ -1121,6 +1271,21 @@ const server = http.createServer((req, res) => {
     readJson(req, res, (data) => {
       if (tooFast(req, 'bb', 100, data.key)) { res.writeHead(429); return res.end(); }
       const out = handleBlockBlast(data);
+      res.writeHead(out.code, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(out.body || {}));
+    });
+    return;
+  }
+
+  // Flappy Bird : même principe que BlockBlast (code partagé + partie rejouée par le serveur), plus les pièces et la boutique
+  if (req.method === 'GET' && url === '/flappy.js') {
+    res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
+    return res.end('window.FB=(' + createFlappy.toString() + ')();');
+  }
+  if (req.method === 'POST' && url === '/flappy') {
+    readJson(req, res, (data) => {
+      if (tooFast(req, 'fb', 80, data.key)) { res.writeHead(429); return res.end(); }
+      const out = handleFlappy(data);
       res.writeHead(out.code, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(out.body || {}));
     });
