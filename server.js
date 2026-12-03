@@ -87,7 +87,7 @@ function videoSnapshot() {
 }
 
 // ---------- Jeux 1 contre 1 (le serveur arbitre tout : impossible de tricher) ----------
-const GAME_TYPES = ['morpion', 'puissance4', 'pong'];
+const GAME_TYPES = ['morpion', 'puissance4', 'pong', 'echecs'];
 const MAX_GAMES = 40;
 const games = new Map();      // id -> partie
 const sseBySid = new Map();   // identifiant de page -> connexion SSE (pour écrire aux joueurs et spectateurs)
@@ -100,13 +100,14 @@ function newGame(type, player) {
   return {
     id: nextGameId++, type, status: 'waiting', players: [player], turn: 0, winner: null, reason: '',
     winCells: [], board: type === 'morpion' ? Array(9).fill(0) : type === 'puissance4' ? Array(42).fill(0) : [],
-    pong: null, createdAt: now, lastActivity: now, finishedAt: 0, watchers: new Map(), // sid -> { seat } (-1 = spectateur)
+    pong: null, chess: null, chessLegal: [], chessCheck: false, reps: null, white: 0, clock: null, time: 'none',
+    drawOffer: null, startedAt: 0, statsDone: false, createdAt: now, lastActivity: now, finishedAt: 0, watchers: new Map(), // sid -> { seat } (-1 = spectateur)
   };
 }
 
 const isActive = (g) => g.status !== 'finished';
 const countSpectators = (g) => [...g.watchers.values()].filter((w) => w.seat < 0).length;
-const lobbyView = (g) => ({ id: g.id, type: g.type, status: g.status, players: g.players.map((p) => ({ name: p.name, cid: p.cid })), spectators: countSpectators(g) });
+const lobbyView = (g) => ({ id: g.id, type: g.type, status: g.status, players: g.players.map((p) => ({ name: p.name, cid: p.cid })), spectators: countSpectators(g), time: g.time });
 const lobbyList = () => [...games.values()].filter(isActive).map(lobbyView);
 const findActiveByKey = (key) => [...games.values()].find((g) => isActive(g) && g.players.some((p) => p.key === key));
 
@@ -115,6 +116,7 @@ function publicGame(g) {
     id: g.id, type: g.type, status: g.status, players: g.players.map((p) => ({ name: p.name, cid: p.cid })),
     turn: g.turn, winner: g.winner, reason: g.reason, winCells: g.winCells, board: g.board,
     spectators: countSpectators(g), score: g.pong ? g.pong.score : null,
+    time: g.time, white: g.white, drawOffer: g.drawOffer, chess: g.type === 'echecs' ? publicChess(g) : null, clock: clockView(g),
   };
 }
 
@@ -135,10 +137,13 @@ function closeGame(g) { // table supprimée : on prévient ceux qui la regardaie
 }
 
 function finishGame(g, winner, reason) {
+  if (g.status === 'finished') return;
+  freezeClock(g);
   g.status = 'finished';
   g.winner = winner;
   g.reason = reason || '';
   g.finishedAt = Date.now();
+  recordResult(g);
   pushGame(g);
   broadcastLobby();
 }
@@ -147,12 +152,14 @@ function startGame(g) {
   g.status = 'playing';
   g.turn = Math.floor(Math.random() * 2);
   g.lastActivity = Date.now();
+  g.startedAt = Date.now();
   if (g.type === 'pong') {
     g.pong = {
       paddles: [PONG.H / 2, PONG.H / 2], ball: { x: PONG.W / 2, y: PONG.H / 2, vx: 0, vy: 0 },
       score: [0, 0], pause: 1.5, serveTo: Math.floor(Math.random() * 2), speed: PONG.V0,
     };
   }
+  if (g.type === 'echecs') startChess(g);
 }
 
 function checkMorpion(board) {
@@ -232,6 +239,22 @@ setInterval(() => {
   }
 }, 33);
 
+// vide les anciens délais anti-spam
+setInterval(() => { const now = Date.now(); for (const [k, v] of lastSend) if (now - v > 60000) lastSend.delete(k); }, 60000);
+
+// pendule des échecs : celui qui n'a plus de temps perd
+setInterval(() => {
+  const now = Date.now();
+  for (const g of games.values()) {
+    if (g.type !== 'echecs' || g.status !== 'playing' || !g.clock) continue;
+    if (g.clock.rem[g.turn] - (now - g.clock.turnStart) <= 0) {
+      g.clock.rem[g.turn] = 0;
+      g.clock.turnStart = now;
+      finishGame(g, 1 - g.turn, 'temps écoulé');
+    }
+  }
+}, 250);
+
 // nettoyage : tables abandonnées, joueurs déconnectés, parties finies
 setInterval(() => {
   const now = Date.now();
@@ -241,7 +264,7 @@ setInterval(() => {
     if (g.status === 'waiting' && (gone[0] || now - g.createdAt > 600000)) { closeGame(g); changed = true; }
     else if (g.status === 'playing') {
       if (gone[0] || gone[1]) finishGame(g, gone[0] ? 1 : 0, 'déconnexion');
-      else if (now - g.lastActivity > (g.type === 'pong' ? 60000 : 300000)) finishGame(g, null, 'inactivité');
+      else if (now - g.lastActivity > (g.type === 'pong' ? 60000 : g.type === 'echecs' ? 3600000 : 300000)) finishGame(g, null, 'inactivité');
     } else if (g.status === 'finished' && (now - g.finishedAt > 120000 || (g.watchers.size === 0 && now - g.finishedAt > 10000))) {
       games.delete(g.id);
     }
@@ -276,6 +299,7 @@ function handleGame(action, data, who, sid) {
     if (already) return { code: 409, body: { id: already.id } };
     if (games.size >= MAX_GAMES) return { code: 429 };
     const g = newGame(String(data.type), { ...who, offlineAt: 0 });
+    if (g.type === 'echecs' && Object.prototype.hasOwnProperty.call(CHESS_TIMES, String(data.time))) g.time = String(data.time);
     games.set(g.id, g);
     if (sid) g.watchers.set(sid, { seat: 0 });
     pushGame(g);
@@ -338,6 +362,7 @@ function handleGame(action, data, who, sid) {
       return { code: 204 };
     }
 
+    if (game.type === 'echecs') return chessMove(game, seat, data);
     if (game.turn !== seat) return { code: 409 }; // pas ton tour
     let placed = -1;
     if (game.type === 'morpion') {
@@ -363,12 +388,383 @@ function handleGame(action, data, who, sid) {
     return { code: 204 };
   }
 
+  if (action === 'draw' || action === 'nodraw') { // proposer / accepter / refuser la nulle (échecs)
+    const seat = seatOf(game);
+    if (game.type !== 'echecs' || seat < 0 || game.status !== 'playing') return { code: 409 };
+    if (action === 'nodraw') game.drawOffer = null;
+    else if (game.drawOffer === 1 - seat) { finishGame(game, 'draw', 'accord mutuel'); return { code: 204 }; }
+    else game.drawOffer = seat;
+    pushGame(game);
+    return { code: 204 };
+  }
+
   return { code: 400 };
 }
 
 function finishAfterMove(g, seat) {
   finishGame(g, seat, '');
   return { code: 204 };
+}
+
+// ---------- Échecs (règles complètes : roque, prise en passant, promotion, mat, pat, nulles) ----------
+const CHESS_TIMES = { none: null, '1+0': [60, 0], '3+0': [180, 0], '3+2': [180, 2], '5+0': [300, 0], '10+0': [600, 0], '15+10': [900, 10] };
+const CHESS_START = 'rnbqkbnrpppppppp................................PPPPPPPPRNBQKBNR';
+const KNIGHT_STEPS = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
+const KING_STEPS = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
+const DIAG = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+const STRAIGHT = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+const isWhitePiece = (p) => p !== '.' && p === p.toUpperCase();
+const sqName = (i) => 'abcdefgh'[i % 8] + (8 - Math.floor(i / 8));
+
+// case i = ligne * 8 + colonne, ligne 0 = rangée 8 (en haut, côté noir)
+function chessNew() {
+  return { board: CHESS_START.split(''), castle: 'KQkq', ep: -1, half: 0, white: true, hist: [], last: null };
+}
+
+function chessAttacked(b, sq, byWhite) {
+  const r = Math.floor(sq / 8), c = sq % 8;
+  const at = (rr, cc) => (rr < 0 || rr > 7 || cc < 0 || cc > 7 ? '' : b[rr * 8 + cc]);
+  const [P, N, K, B, R, Q] = byWhite ? ['P', 'N', 'K', 'B', 'R', 'Q'] : ['p', 'n', 'k', 'b', 'r', 'q'];
+  const pr = byWhite ? r + 1 : r - 1; // un pion blanc attaque vers le haut : il se trouve juste en dessous de sa cible
+  if (at(pr, c - 1) === P || at(pr, c + 1) === P) return true;
+  for (const [dr, dc] of KNIGHT_STEPS) if (at(r + dr, c + dc) === N) return true;
+  for (const [dr, dc] of KING_STEPS) if (at(r + dr, c + dc) === K) return true;
+  const slide = (dirs, A, Bq) => {
+    for (const [dr, dc] of dirs) {
+      let rr = r + dr, cc = c + dc;
+      while (rr >= 0 && rr < 8 && cc >= 0 && cc < 8) {
+        const p = b[rr * 8 + cc];
+        if (p !== '.') { if (p === A || p === Bq) return true; break; }
+        rr += dr; cc += dc;
+      }
+    }
+    return false;
+  };
+  return slide(DIAG, B, Q) || slide(STRAIGHT, R, Q);
+}
+
+function chessPseudo(st) {
+  const b = st.board, w = st.white, out = [];
+  for (let i = 0; i < 64; i++) {
+    const p = b[i];
+    if (p === '.' || isWhitePiece(p) !== w) continue;
+    const r = Math.floor(i / 8), c = i % 8, t = p.toLowerCase();
+    const add = (to, extra) => out.push({ from: i, to, ...extra });
+    const enemyOrEmpty = (to) => b[to] === '.' || isWhitePiece(b[to]) !== w;
+    if (t === 'p') {
+      const dir = w ? -1 : 1, start = w ? 6 : 1, last = w ? 0 : 7;
+      const push = (to) => { if (Math.floor(to / 8) === last) for (const pr of 'qrbn') add(to, { promo: pr }); else add(to, {}); };
+      const f = (r + dir) * 8 + c;
+      if (b[f] === '.') {
+        push(f);
+        const f2 = (r + 2 * dir) * 8 + c;
+        if (r === start && b[f2] === '.') add(f2, { dbl: true });
+      }
+      for (const dc of [-1, 1]) {
+        if (c + dc < 0 || c + dc > 7) continue;
+        const to = (r + dir) * 8 + c + dc;
+        if (b[to] !== '.' && isWhitePiece(b[to]) !== w) push(to);
+        else if (to === st.ep) add(to, { ep: true });
+      }
+    } else if (t === 'n' || t === 'k') {
+      for (const [dr, dc] of t === 'n' ? KNIGHT_STEPS : KING_STEPS) {
+        const rr = r + dr, cc = c + dc;
+        if (rr < 0 || rr > 7 || cc < 0 || cc > 7) continue;
+        if (enemyOrEmpty(rr * 8 + cc)) add(rr * 8 + cc, {});
+      }
+      if (t === 'k') { // roque : ni de case occupée, ni de case attaquée entre le roi et sa destination
+        const rights = w ? [['K', 60, 63, [61, 62], [60, 61, 62], 62], ['Q', 60, 56, [57, 58, 59], [60, 59, 58], 58]]
+          : [['k', 4, 7, [5, 6], [4, 5, 6], 6], ['q', 4, 0, [1, 2, 3], [4, 3, 2], 2]];
+        for (const [flag, kSq, rSq, empty, safe, dest] of rights) {
+          if (i !== kSq || !st.castle.includes(flag) || b[rSq] !== (w ? 'R' : 'r')) continue;
+          if (empty.some((x) => b[x] !== '.') || safe.some((x) => chessAttacked(b, x, !w))) continue;
+          add(dest, { castle: flag });
+        }
+      }
+    } else {
+      for (const [dr, dc] of t === 'b' ? DIAG : t === 'r' ? STRAIGHT : [...DIAG, ...STRAIGHT]) {
+        let rr = r + dr, cc = c + dc;
+        while (rr >= 0 && rr < 8 && cc >= 0 && cc < 8) {
+          const to = rr * 8 + cc;
+          if (b[to] === '.') add(to, {});
+          else { if (isWhitePiece(b[to]) !== w) add(to, {}); break; }
+          rr += dr; cc += dc;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+function chessApply(st, mv) {
+  const b = st.board.slice(), p = b[mv.from], w = st.white;
+  const capture = b[mv.to] !== '.' || !!mv.ep;
+  b[mv.to] = mv.promo ? (w ? mv.promo.toUpperCase() : mv.promo) : p;
+  b[mv.from] = '.';
+  if (mv.ep) b[mv.to + (w ? 8 : -8)] = '.'; // le pion pris en passant se trouve derrière la case d'arrivée
+  if (mv.castle) {
+    const [rf, rt] = { K: [63, 61], Q: [56, 59], k: [7, 5], q: [0, 3] }[mv.castle];
+    b[rt] = b[rf]; b[rf] = '.';
+  }
+  let castle = st.castle;
+  const strip = (chars) => { castle = castle.split('').filter((x) => !chars.includes(x)).join(''); };
+  if (p === 'K') strip('KQ');
+  if (p === 'k') strip('kq');
+  for (const [sq, flag] of [[63, 'K'], [56, 'Q'], [7, 'k'], [0, 'q']]) if (mv.from === sq || mv.to === sq) strip(flag);
+  return {
+    board: b, castle, ep: mv.dbl ? (mv.from + mv.to) / 2 : -1,
+    half: p.toLowerCase() === 'p' || capture ? 0 : st.half + 1, white: !w, hist: st.hist, last: [mv.from, mv.to],
+  };
+}
+
+function chessInCheck(st) {
+  const king = st.board.indexOf(st.white ? 'K' : 'k');
+  return king >= 0 && chessAttacked(st.board, king, !st.white);
+}
+function chessLegal(st) {
+  const mine = st.white ? 'K' : 'k';
+  return chessPseudo(st).filter((mv) => {
+    const n = chessApply(st, mv);
+    return !chessAttacked(n.board, n.board.indexOf(mine), !st.white);
+  });
+}
+function chessInsufficient(b) {
+  const rest = b.filter((p) => p !== '.' && p.toLowerCase() !== 'k').map((p) => p.toLowerCase());
+  return rest.length === 0 || (rest.length === 1 && (rest[0] === 'n' || rest[0] === 'b'));
+}
+const chessKey = (st) => st.board.join('') + (st.white ? 'w' : 'b') + st.castle + st.ep;
+
+function startChess(g) {
+  g.white = Math.floor(Math.random() * 2); // couleurs tirées au sort
+  g.turn = g.white;
+  g.chess = chessNew();
+  g.chessLegal = chessLegal(g.chess);
+  g.chessCheck = false;
+  g.reps = new Map([[chessKey(g.chess), 1]]);
+  g.drawOffer = null;
+  const t = CHESS_TIMES[g.time];
+  g.clock = t ? { rem: [t[0] * 1000, t[0] * 1000], inc: t[1] * 1000, turnStart: Date.now() } : null;
+}
+
+// coup joué par `seat` : { from, to, promo }
+function chessMove(g, seat, data) {
+  if (g.turn !== seat) return { code: 409 }; // pas ton tour
+  const from = Number(data.from), to = Number(data.to);
+  if (!Number.isInteger(from) || !Number.isInteger(to)) return { code: 400 };
+  const promo = ['q', 'r', 'b', 'n'].includes(String(data.promo)) ? String(data.promo) : 'q';
+  const mv = g.chessLegal.find((m) => m.from === from && m.to === to && (!m.promo || m.promo === promo));
+  if (!mv) return { code: 400 }; // coup illégal : refusé par le serveur
+
+  const now = Date.now();
+  if (g.clock) {
+    g.clock.rem[seat] -= now - g.clock.turnStart;
+    if (g.clock.rem[seat] <= 0) { g.clock.rem[seat] = 0; finishGame(g, 1 - seat, 'temps écoulé'); return { code: 204 }; }
+    g.clock.rem[seat] += g.clock.inc;
+    g.clock.turnStart = now;
+  }
+  g.lastActivity = now;
+  const prev = g.chess;
+  g.chess = chessApply(prev, mv);
+  g.chess.hist = [...prev.hist, sqName(mv.from) + sqName(mv.to) + (mv.promo || '')].slice(-300);
+  g.turn = 1 - seat;
+  g.drawOffer = null;
+  g.chessLegal = chessLegal(g.chess);
+  g.chessCheck = chessInCheck(g.chess);
+  const key = chessKey(g.chess);
+  g.reps.set(key, (g.reps.get(key) || 0) + 1);
+
+  if (!g.chessLegal.length) finishGame(g, g.chessCheck ? seat : 'draw', g.chessCheck ? 'échec et mat' : 'pat');
+  else if (chessInsufficient(g.chess.board)) finishGame(g, 'draw', 'matériel insuffisant');
+  else if (g.reps.get(key) >= 3) finishGame(g, 'draw', 'triple répétition');
+  else if (g.chess.half >= 100) finishGame(g, 'draw', 'règle des 50 coups');
+  else pushGame(g);
+  return { code: 204 };
+}
+
+function publicChess(g) {
+  if (!g.chess) return null;
+  const legal = {};
+  if (g.status === 'playing') for (const m of g.chessLegal) (legal[m.from] = legal[m.from] || []).includes(m.to) || legal[m.from].push(m.to);
+  const king = g.chessCheck ? g.chess.board.indexOf(g.chess.white ? 'K' : 'k') : -1;
+  return { board: g.chess.board.join(''), last: g.chess.last, check: king, legal, hist: g.chess.hist };
+}
+
+// temps restant de chacun, au moment de l'envoi
+function clockView(g) {
+  if (!g.clock) return null;
+  const rem = g.clock.rem.slice();
+  if (g.status === 'playing') rem[g.turn] -= Date.now() - g.clock.turnStart;
+  return { rem: rem.map((x) => Math.max(0, Math.round(x))), turn: g.turn, running: g.status === 'playing' };
+}
+function freezeClock(g) {
+  if (g.clock && g.status === 'playing') {
+    g.clock.rem[g.turn] = Math.max(0, g.clock.rem[g.turn] - (Date.now() - g.clock.turnStart));
+    g.clock.turnStart = Date.now();
+  }
+}
+
+// ---------- Classement (victoires) ----------
+// Les résultats sont gardés dans classement.json (sur Render gratuit, ce fichier disparaît quand le serveur redémarre).
+const STATS_FILE = path.join(__dirname, 'classement.json');
+const stats = new Map(); // cid -> { name, w: {jeu: n}, l: {...}, d: {...}, bb: meilleur score }
+let statsTimer = null;
+
+try {
+  for (const [cid, v] of JSON.parse(fs.readFileSync(STATS_FILE, 'utf8'))) stats.set(cid, v);
+} catch { /* pas encore de fichier */ }
+
+function saveStatsSoon() {
+  if (statsTimer) return;
+  statsTimer = setTimeout(() => {
+    statsTimer = null;
+    const tmp = STATS_FILE + '.tmp';
+    fs.writeFile(tmp, JSON.stringify([...stats]), (err) => { if (!err) fs.rename(tmp, STATS_FILE, () => {}); });
+  }, 2000);
+}
+function statEntry(cid, name) {
+  let e = stats.get(cid);
+  if (!e) { e = { name, w: {}, l: {}, d: {}, bb: 0 }; stats.set(cid, e); }
+  e.name = name;
+  return e;
+}
+function renameStat(cid, name) {
+  const e = stats.get(cid);
+  if (e && e.name !== name) { e.name = name; saveStatsSoon(); }
+}
+const sumOf = (o) => Object.values(o).reduce((a, b) => a + b, 0);
+
+function leaderboardView() {
+  const all = [...stats].map(([cid, e]) => ({ cid, name: e.name, w: e.w, l: e.l, d: e.d, bb: e.bb }));
+  return {
+    players: all.filter((p) => sumOf(p.w) + sumOf(p.l) + sumOf(p.d) > 0).map(({ bb, ...p }) => p)
+      .sort((a, b) => sumOf(b.w) - sumOf(a.w) || sumOf(a.l) - sumOf(b.l)).slice(0, 100),
+    bb: all.filter((p) => p.bb > 0).map((p) => ({ cid: p.cid, name: p.name, score: p.bb })).sort((a, b) => b.score - a.score).slice(0, 30),
+  };
+}
+
+// appelé à la fin de chaque partie à deux
+function recordResult(g) {
+  if (g.statsDone || g.players.length < 2 || (g.winner !== 0 && g.winner !== 1 && g.winner !== 'draw')) return;
+  g.statsDone = true;
+  if (Date.now() - g.startedAt < 6000) return; // parties « éclair » ignorées (anti-triche)
+  // seuls comptent les joueurs dont l'identité a été vérifiée (clé secrète liée à leur cid)
+  const verified = g.players.map((p) => { const id = identities.get(p.cid); return !!id && id.key === p.key; });
+  const bump = (seat, kind) => { if (verified[seat]) { const e = statEntry(g.players[seat].cid, g.players[seat].name); e[kind][g.type] = (e[kind][g.type] || 0) + 1; } };
+  if (g.winner === 'draw') { bump(0, 'd'); bump(1, 'd'); }
+  else { bump(g.winner, 'w'); bump(1 - g.winner, 'l'); }
+  saveStatsSoon();
+  broadcast('leaderboard', leaderboardView());
+}
+
+// ---------- BlockBlast (code partagé : joué dans le navigateur, rejoué par le serveur pour vérifier le score) ----------
+function createBlockBlast() {
+  var DEFS = [
+    ['#'], ['##'], ['#', '#'], ['###'], ['#', '#', '#'], ['####'], ['#', '#', '#', '#'], ['#####'], ['#', '#', '#', '#', '#'],
+    ['##', '##'], ['###', '###', '###'], ['###', '###'], ['##', '##', '##'],
+    ['#.', '##'], ['.#', '##'], ['##', '#.'], ['##', '.#'],
+    ['#..', '#..', '###'], ['..#', '..#', '###'], ['###', '#..', '#..'], ['###', '..#', '..#'],
+    ['###', '.#.'], ['.#.', '###'], ['#.', '##', '#.'], ['.#', '##', '.#'],
+    ['.##', '##.'], ['##.', '.##'], ['#.', '##', '.#'], ['.#', '##', '#.'],
+  ];
+  var SHAPES = DEFS.map(function (rows, i) {
+    var cells = [];
+    rows.forEach(function (row, r) { for (var c = 0; c < row.length; c++) if (row[c] === '#') cells.push([r, c]); });
+    return { cells: cells, h: rows.length, w: rows[0].length, color: (i % 7) + 1 };
+  });
+  function rand(s) { // générateur pseudo-aléatoire déterministe : même graine = mêmes pièces
+    s.rng = (s.rng + 0x6D2B79F5) >>> 0;
+    var t = s.rng;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  function fits(board, shape, r, c) {
+    if (r < 0 || c < 0 || r + shape.h > 8 || c + shape.w > 8) return false;
+    for (var i = 0; i < shape.cells.length; i++) if (board[(r + shape.cells[i][0]) * 8 + c + shape.cells[i][1]]) return false;
+    return true;
+  }
+  function fitsAnywhere(board, shape) {
+    for (var r = 0; r <= 8 - shape.h; r++) for (var c = 0; c <= 8 - shape.w; c++) if (fits(board, shape, r, c)) return true;
+    return false;
+  }
+  function deal(s) { // 3 nouvelles pièces, dont au moins une peut être posée
+    var tries = 0, idx;
+    do {
+      idx = [0, 1, 2].map(function () { return Math.floor(rand(s) * SHAPES.length); });
+      tries++;
+    } while (tries < 60 && !idx.some(function (k) { return fitsAnywhere(s.board, SHAPES[k]); }));
+    s.pieces = idx;
+  }
+  function create(seed) {
+    var s = { board: new Array(64).fill(0), pieces: [], rng: seed >>> 0, score: 0, combo: 0, over: false, moves: 0 };
+    deal(s);
+    return s;
+  }
+  function place(s, slot, r, c) { // renvoie null si le coup est impossible
+    if (s.over) return null;
+    var k = s.pieces[slot];
+    if (k === undefined || k < 0) return null;
+    var shape = SHAPES[k];
+    if (!fits(s.board, shape, r, c)) return null;
+    shape.cells.forEach(function (p) { s.board[(r + p[0]) * 8 + c + p[1]] = shape.color; });
+    var before = s.board.slice(), clear = {}, lines = 0, i, j;
+    for (i = 0; i < 8; i++) {
+      var row = true, col = true;
+      for (j = 0; j < 8; j++) { if (!s.board[i * 8 + j]) row = false; if (!s.board[j * 8 + i]) col = false; }
+      if (row) { lines++; for (j = 0; j < 8; j++) clear[i * 8 + j] = 1; }
+      if (col) { lines++; for (j = 0; j < 8; j++) clear[j * 8 + i] = 1; }
+    }
+    var cleared = Object.keys(clear).map(Number);
+    cleared.forEach(function (x) { s.board[x] = 0; });
+    var gained = shape.cells.length;
+    if (lines) { s.combo++; gained += 10 * lines * lines + 10 * (s.combo - 1) * lines; } else s.combo = 0;
+    s.score += gained;
+    s.pieces[slot] = -1;
+    s.moves++;
+    if (s.pieces.every(function (x) { return x < 0; })) deal(s);
+    s.over = !s.pieces.some(function (x) { return x >= 0 && fitsAnywhere(s.board, SHAPES[x]); });
+    return { before: before, cleared: cleared, gained: gained, lines: lines };
+  }
+  return { SHAPES: SHAPES, create: create, place: place, fits: fits };
+}
+const BB = createBlockBlast();
+const bbRuns = new Map(); // numéro de partie -> { cid, seed, at }
+
+function handleBlockBlast(data) {
+  const cid = String(data.cid || '');
+  const id = identities.get(cid);
+  if (!id || id.key !== String(data.key || '')) return { code: 403, body: { error: 'Identité inconnue, recharge la page.' } };
+  const now = Date.now();
+  for (const [run, v] of bbRuns) if (now - v.at > 6 * 3600 * 1000) bbRuns.delete(run);
+
+  if (data.action === 'start') {
+    if ([...bbRuns.values()].filter((v) => v.cid === cid).length >= 5) {
+      for (const [run, v] of bbRuns) if (v.cid === cid) { bbRuns.delete(run); break; } // on libère la plus ancienne
+    }
+    const run = crypto.randomBytes(8).toString('hex');
+    const seed = crypto.randomBytes(4).readUInt32LE(0);
+    bbRuns.set(run, { cid, seed, at: now });
+    return { code: 200, body: { run, seed } };
+  }
+
+  if (data.action === 'submit') {
+    const info = bbRuns.get(String(data.run));
+    const moves = data.moves;
+    if (!info || info.cid !== cid || !Array.isArray(moves) || moves.length > 2000) return { code: 400, body: { error: 'Partie inconnue.' } };
+    const state = BB.create(info.seed);
+    for (const m of moves) { // le serveur rejoue chaque coup : un faux score est impossible
+      if (!Array.isArray(m) || m.length !== 3 || !m.every(Number.isInteger) || !BB.place(state, m[0], m[1], m[2])) {
+        bbRuns.delete(String(data.run));
+        return { code: 400, body: { error: 'Partie invalide.' } };
+      }
+    }
+    bbRuns.delete(String(data.run));
+    const e = statEntry(cid, id.name);
+    if (state.score > e.bb) { e.bb = state.score; saveStatsSoon(); broadcast('leaderboard', leaderboardView()); }
+    const rank = [...stats.values()].filter((x) => x.bb > e.bb).length + 1;
+    return { code: 200, body: { score: state.score, best: e.bb, rank } };
+  }
+  return { code: 400, body: {} };
 }
 
 // ---------- Fichiers ----------
@@ -488,8 +884,9 @@ function clientIp(req) {
   return forwarded || req.socket.remoteAddress;
 }
 
-function tooFast(req, kind = 'msg', gap = 400) {
-  const id = clientIp(req) + kind; // chaque action a son propre délai
+function tooFast(req, kind = 'msg', gap = 400, who = '') {
+  // limite par personne (clé / page) quand on la connaît : au lycée, toute la classe partage souvent la même IP
+  const id = (who ? 'w:' + String(who).slice(0, 64) : clientIp(req)) + kind; // chaque action a son propre délai
   const now = Date.now();
   const fast = now - (lastSend.get(id) || 0) < gap;
   lastSend.set(id, now);
@@ -546,6 +943,7 @@ const server = http.createServer((req, res) => {
     res.write('event: bg\ndata: ' + JSON.stringify(background) + '\n\n');
     res.write('event: video\ndata: ' + JSON.stringify(videoSnapshot()) + '\n\n');
     res.write('event: games\ndata: ' + JSON.stringify(lobbyList()) + '\n\n');
+    res.write('event: leaderboard\ndata: ' + JSON.stringify(leaderboardView()) + '\n\n');
     res.write('event: users\ndata: ' + JSON.stringify(onlineList()) + '\n\n');
     broadcast('count', clients.size);
     req.on('close', () => {
@@ -558,7 +956,7 @@ const server = http.createServer((req, res) => {
 
   if (req.method === 'POST' && url === '/send') {
     readJson(req, res, (data) => {
-      if (tooFast(req)) { res.writeHead(429); return res.end(); }
+      if (tooFast(req, 'msg', 400, data.key)) { res.writeHead(429); return res.end(); }
       const author = cleanAuthor(data);
 
       // image facultative : uniquement du JPEG en base64, taille limitée
@@ -591,7 +989,7 @@ const server = http.createServer((req, res) => {
     } catch {
       return refuse(400);
     }
-    if (tooFast(req)) return refuse(429);
+    if (tooFast(req, 'msg', 400, meta.key)) return refuse(429);
 
     const chunks = [];
     let size = 0;
@@ -642,7 +1040,7 @@ const server = http.createServer((req, res) => {
   // une page se présente (pseudo + identité) : elle apparaît dans la liste « en ligne » et peut recevoir des messages privés
   if (req.method === 'POST' && url === '/hello') {
     readJson(req, res, (data) => {
-      if (tooFast(req, 'hello', 150)) { res.writeHead(429); return res.end(); }
+      if (tooFast(req, 'hello', 150, data.sid)) { res.writeHead(429); return res.end(); }
       const sid = String(data.sid || '');
       const cid = String(data.cid || '');
       const key = String(data.key || '');
@@ -652,6 +1050,7 @@ const server = http.createServer((req, res) => {
       if (known && known.key !== key) { res.writeHead(403); return res.end(); } // quelqu'un d'autre utilise déjà ce cid
       const name = String(data.name || 'Anonyme').trim().slice(0, 20) || 'Anonyme';
       identities.set(cid, { key, name });
+      renameStat(cid, name);
       users.set(sid, cid);
       broadcastUsers();
       if (data.sync) writeSid(sid, 'dmhistory', dmHistoryFor(cid)); // à la connexion : on renvoie ses conversations
@@ -664,7 +1063,7 @@ const server = http.createServer((req, res) => {
   // message privé : envoyé uniquement à l'expéditeur et au destinataire
   if (req.method === 'POST' && url === '/dm') {
     readJson(req, res, (data) => {
-      if (tooFast(req, 'dm', 300)) { res.writeHead(429); return res.end(); }
+      if (tooFast(req, 'dm', 300, data.sid)) { res.writeHead(429); return res.end(); }
       const me = users.get(String(data.sid || ''));
       if (!me) { res.writeHead(403); return res.end(); }            // page pas (ou plus) présentée : /hello d'abord
       const to = String(data.to || '').slice(0, 40);
@@ -691,7 +1090,7 @@ const server = http.createServer((req, res) => {
   // jeux : créer une table, rejoindre, regarder, jouer un coup, quitter
   if (req.method === 'POST' && url === '/game') {
     readJson(req, res, (data) => {
-      if (tooFast(req, 'game', 15)) { res.writeHead(429); return res.end(); }
+      if (tooFast(req, 'game', 15, data.key)) { res.writeHead(429); return res.end(); }
       const key = String(data.key || '').slice(0, 64);
       if (key.length < 8) { res.writeHead(400); return res.end(); }
       const sidRaw = String(data.sid || '');
@@ -709,6 +1108,21 @@ const server = http.createServer((req, res) => {
         res.writeHead(out.code);
         res.end();
       }
+    });
+    return;
+  }
+
+  // BlockBlast : le même code de jeu est servi au navigateur (partie jouée en local) et rejoué par le serveur (score vérifié)
+  if (req.method === 'GET' && url === '/blockblast.js') {
+    res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
+    return res.end('window.BB=(' + createBlockBlast.toString() + ')();');
+  }
+  if (req.method === 'POST' && url === '/blockblast') {
+    readJson(req, res, (data) => {
+      if (tooFast(req, 'bb', 100, data.key)) { res.writeHead(429); return res.end(); }
+      const out = handleBlockBlast(data);
+      res.writeHead(out.code, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(out.body || {}));
     });
     return;
   }

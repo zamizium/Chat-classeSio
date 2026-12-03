@@ -247,6 +247,71 @@
   .disc.p1 { background: var(--p1); }
   .disc.win { box-shadow: 0 0 0 3px #fff; }
   #pongCanvas { display: block; width: 100%; aspect-ratio: 8 / 5; background: #0b1020; border-radius: 14px; touch-action: none; cursor: none; }
+  /* échecs */
+  .csel { align-self: stretch; padding: 8px 10px; font: inherit; font-size: 14px; color: #fff; background: #1d2640; border: 1px solid #2c3a63; border-radius: 10px; }
+  .cwrap { position: relative; width: min(100%, 520px); margin: 0 auto; }
+  .cbar { display: flex; align-items: center; gap: 10px; padding: 6px 2px; font-weight: 700; }
+  .cname { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cbar.turn .cname { color: #4cd47a; }
+  .ccap { flex: 1; min-height: 1em; font-size: 15px; letter-spacing: -2px; color: #aab3c8; }
+  .ccap .w { color: #fff; text-shadow: 0 0 2px #000; }
+  .ccap .b { color: #15131a; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 1px #fff; }
+  .cclock { min-width: 84px; padding: 4px 12px; font-size: 20px; text-align: center; font-variant-numeric: tabular-nums; background: #1d2640; border: 1px solid #2c3a63; border-radius: 10px; }
+  .cbar.turn .cclock { background: #1f6f43; border-color: #4cd47a; }
+  .cclock.low { color: #ff7b7b; }
+  .csq-grid { display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; overflow: hidden; border: 2px solid #2c3a63; border-radius: 10px; }
+  .sq { position: relative; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 0; }
+  .sq.light { background: #e9edf8; }
+  .sq.dark { background: #6d86c6; }
+  .sq:disabled { opacity: 1; cursor: default; }
+  .sq.last::before, .sq.sel::before, .sq.chk::before { content: ''; position: absolute; inset: 0; }
+  .sq.last::before { background: rgba(255, 214, 0, .4); }
+  .sq.sel::before { background: rgba(70, 215, 120, .6); }
+  .sq.chk::before { background: radial-gradient(circle, rgba(255, 50, 50, .95), rgba(255, 50, 50, 0) 72%); }
+  .sq.dot::after { content: ''; position: absolute; width: 28%; height: 28%; border-radius: 50%; background: rgba(20, 30, 60, .42); }
+  .sq.cap::after { content: ''; position: absolute; inset: 5%; border: 4px solid rgba(20, 30, 60, .45); border-radius: 50%; }
+  .pc { position: relative; z-index: 1; font-size: clamp(26px, 9vw, 52px); line-height: 1; }
+  .pc.w { color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000, 0 1px 2px #000; }
+  .pc.b { color: #15131a; text-shadow: 0 0 2px rgba(255, 255, 255, .55); }
+  .co { position: absolute; z-index: 2; font-size: 10px; font-style: normal; font-weight: 700; color: rgba(20, 30, 70, .6); pointer-events: none; }
+  .co.rk { top: 2px; left: 3px; }
+  .co.fl { right: 3px; bottom: 1px; }
+  .promo { position: absolute; top: 50%; left: 50%; z-index: 5; display: flex; gap: 8px; padding: 12px; transform: translate(-50%, -50%); background: #161e36; border: 1px solid #4a5a8a; border-radius: 14px; box-shadow: 0 8px 30px rgba(0, 0, 0, .55); }
+  .promo button { padding: 4px 12px; background: #6d86c6; border-radius: 10px; }
+  .promo .pc { font-size: 40px; }
+  .cmoves { max-height: 76px; margin-top: 10px; overflow-y: auto; font-size: 13px; line-height: 1.7; color: #aab3c8; }
+  /* BlockBlast */
+  .bbtop { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: min(100%, 420px); margin: 12px auto; }
+  .bbtop small { display: block; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: #8f9ab8; }
+  .bbtop b { font-size: 30px; font-variant-numeric: tabular-nums; }
+  .bbmsg { flex: 1; min-height: 1.2em; text-align: center; font-weight: 700; color: #ffc83d; }
+  .bbarea { position: relative; width: min(100%, 420px); margin: 0 auto; }
+  .bbboard { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; padding: 6px; touch-action: none; background: #161e36; border: 2px solid #2c3a63; border-radius: 14px; }
+  .bbcell { aspect-ratio: 1; border-radius: 6px; background: #0e1530; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .04); }
+  .bbcell.f { box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .28), inset 0 2px 0 rgba(255, 255, 255, .3); }
+  .bbcell.pv { box-shadow: inset 0 0 0 100px rgba(255, 255, 255, .3), 0 0 0 1px rgba(255, 255, 255, .8); }
+  .bbcell.pop { animation: bbpop .26s ease-out forwards; }
+  @keyframes bbpop { to { transform: scale(.2); opacity: 0; } }
+  .bbtray { display: flex; align-items: center; justify-content: space-around; gap: 10px; width: min(100%, 420px); min-height: 118px; margin: 18px auto 0; }
+  .bbslot { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 104px; }
+  .bbpiece { display: grid; gap: 2px; cursor: grab; touch-action: none; user-select: none; }
+  .bbpiece.dead { opacity: .35; }
+  .bbpiece i, .bbghost i { display: block; border-radius: 4px; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .28), inset 0 2px 0 rgba(255, 255, 255, .3); }
+  .bbghost { position: fixed; top: 0; left: 0; z-index: 60; display: grid; gap: 3px; pointer-events: none; opacity: .92; filter: drop-shadow(0 8px 12px rgba(0, 0, 0, .5)); }
+  .bbover { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; text-align: center; background: rgba(14, 19, 32, .9); border-radius: 14px; }
+  .bbover[hidden] { display: none; }
+  .bbover b { font-size: 44px; }
+  /* classement */
+  .rtabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .rtab { padding: 6px 12px; font-size: 13px; font-weight: 600; color: #fff; background: #1d2640; border: 1px solid #2c3a63; border-radius: 999px; }
+  .rtab.on { background: var(--me); border-color: var(--me); }
+  .rrow { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; padding: 10px 14px; background: #161e36; border: 1px solid #2c3a63; border-radius: 12px; }
+  .rrow.me { border-color: #4cd47a; }
+  .rrank { width: 34px; font-size: 20px; text-align: center; }
+  .rname { flex: 1; min-width: 0; overflow: hidden; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+  .rname small { display: block; font-weight: 400; color: #8f9ab8; }
+  .rwins { font-size: 22px; font-weight: 800; }
+  .vhead .rankbtn { margin-left: auto; }
   /* messages privés */
   .badge {
     display: inline-block; min-width: 18px; margin-left: 6px; padding: 1px 6px;
@@ -383,13 +448,44 @@
       <button type="button" class="plain" id="gamesBack">← Retour au chat</button>
       <strong>🎮 Jeux</strong>
       <span id="gamesInfo"></span>
+      <button type="button" class="plain rankbtn" id="gRankBtn">🏆 Classement</button>
     </div>
     <div id="gLobby" class="gwrap">
       <h2>Créer une partie</h2>
       <div id="gCards" class="gcards"></div>
       <p id="gNote" class="gnote"></p>
+      <p id="gTop" class="gnote"></p>
       <h2>Tables et parties en cours</h2>
       <div id="gList"></div>
+    </div>
+    <div id="gRank" class="gwrap" hidden>
+      <h2>🏆 Classement</h2>
+      <div id="rankTabs" class="rtabs"></div>
+      <div id="rankList"></div>
+      <p id="rankNote" class="gnote"></p>
+      <div class="gactions"><button type="button" class="plain" id="rankBack">← Retour au lobby</button></div>
+    </div>
+    <div id="gBB" class="gwrap" hidden>
+      <div class="bbtop">
+        <div><small>Score</small><b id="bbScore">0</b></div>
+        <div id="bbMsg" class="bbmsg"></div>
+        <div><small>Record</small><b id="bbBest">0</b></div>
+      </div>
+      <div class="bbarea">
+        <div id="bbBoard" class="bbboard"></div>
+        <div id="bbOver" class="bbover" hidden>
+          <strong>Partie terminée 🧱</strong>
+          <b id="bbFinal">0</b>
+          <span id="bbRank" class="gsub"></span>
+          <button type="button" id="bbAgain">🔁 Rejouer</button>
+        </div>
+      </div>
+      <div id="bbTray" class="bbtray"></div>
+      <p class="gnote">Glisse une pièce sur la grille. Lignes et colonnes complètes disparaissent, enchaîne les combos !</p>
+      <div class="gactions">
+        <button type="button" class="plain" id="bbNew">Nouvelle partie</button>
+        <button type="button" class="plain" id="bbBack">← Retour au lobby</button>
+      </div>
     </div>
     <div id="gRoom" class="gwrap" hidden>
       <div id="gHeader" class="ghead"></div>
@@ -398,6 +494,7 @@
       <p id="gSpec" class="gnote"></p>
       <div class="gactions">
         <button type="button" id="gAgain" hidden>🔁 Rejouer</button>
+        <button type="button" class="plain" id="gDraw" hidden>🤝 Proposer la nulle</button>
         <button type="button" class="plain" id="gLeave">Quitter</button>
       </div>
     </div>
@@ -433,6 +530,7 @@
     </div>
   </div>
 
+<script src="/blockblast.js"></script>
 <script>
   const list = document.getElementById('list');
   const form = document.getElementById('form');
@@ -938,7 +1036,13 @@
     morpion: { name: 'Morpion', icon: '❌⭕', rule: 'Aligne 3 symboles avant ton adversaire.' },
     puissance4: { name: 'Puissance 4', icon: '🔴🟡', rule: 'Aligne 4 jetons, en ligne, colonne ou diagonale.' },
     pong: { name: 'Pong', icon: '🏓', rule: 'Premier à 7 points. Souris, doigt ou flèches ↑ ↓.' },
+    echecs: { name: 'Échecs', icon: '♞♘', rule: 'Règles complètes. Choisis ta pendule.' },
+    blockblast: { name: 'BlockBlast', icon: '🧱', rule: 'Solo : pose les blocs, efface des lignes, bats le classement.', solo: true },
   };
+  const CHESS_TIMES = [['none', 'Sans limite'], ['1+0', '1 min'], ['3+0', '3 min'], ['3+2', '3 min + 2 s'], ['5+0', '5 min'], ['10+0', '10 min'], ['15+10', '15 min + 10 s']];
+  const timeLabel = (t) => (CHESS_TIMES.find((x) => x[0] === t) || [0, 'Sans limite'])[1];
+  let board = { players: [], bb: [] }; // classement envoyé par le serveur
+  let gView = 'lobby';                 // page ouverte dans les jeux : lobby, room, rank ou bb
   let lobby = [];   // tables et parties en cours (envoyées par le serveur)
   let room = null;  // la partie que je regarde ou joue : { id, seat, game }  (seat -1 = spectateur)
   const gameCache = new Map();
@@ -972,12 +1076,24 @@
   }
 
   // ----- lobby -----
+  let chessTime = null;
   Object.entries(GAMES).forEach(([type, info]) => {
     const card = mk('div', 'gcard');
-    const btn = mk('button', '', 'Créer une table');
+    const btn = mk('button', '', info.solo ? 'Jouer' : 'Créer une table');
     btn.type = 'button';
-    btn.addEventListener('click', () => createGame(type));
-    card.append(mk('span', 'gicon', info.icon), mk('strong', '', info.name), mk('span', 'gsub', info.rule), btn);
+    if (info.solo) btn.dataset.solo = '1';
+    btn.addEventListener('click', () => (info.solo ? openBB() : createGame(type, type === 'echecs' ? { time: chessTime.value } : {})));
+    card.append(mk('span', 'gicon', info.icon), mk('strong', '', info.name), mk('span', 'gsub', info.rule));
+    if (type === 'echecs') {
+      chessTime = mk('select', 'csel');
+      chessTime.setAttribute('aria-label', 'Pendule');
+      CHESS_TIMES.forEach(([v, label]) => { const o = mk('option', '', '⏱ ' + label); o.value = v; chessTime.append(o); });
+      chessTime.value = localStorage.getItem('chessTime') || '5+0';
+      if (!chessTime.value) chessTime.value = 'none';
+      chessTime.addEventListener('change', () => localStorage.setItem('chessTime', chessTime.value));
+      card.append(chessTime);
+    }
+    card.append(btn);
     gCards.append(card);
   });
 
@@ -985,7 +1101,9 @@
 
   function renderLobby() {
     const mine = lobby.find(isMine);
-    gCards.querySelectorAll('button').forEach((b) => { b.disabled = !!mine; });
+    gCards.querySelectorAll('button').forEach((b) => { if (!b.dataset.solo) b.disabled = !!mine; });
+    if (chessTime) chessTime.disabled = !!mine;
+    renderTop();
     gNote.textContent = mine ? 'Tu as déjà une partie en cours : reprends-la ou annule-la ci-dessous.' : '';
     gList.replaceChildren();
     if (!lobby.length) {
@@ -999,7 +1117,8 @@
       const sub = g.status === 'waiting'
         ? g.players[0].name + ' attend un adversaire'
         : g.players[0].name + ' contre ' + g.players[1].name + (g.spectators ? ' · 👁 ' + g.spectators : '');
-      txt.append(mk('strong', '', info.name), mk('span', 'gsub', sub));
+      const subTxt = sub + (g.type === 'echecs' ? ' · ⏱ ' + timeLabel(g.time) : '');
+      txt.append(mk('strong', '', info.name), mk('span', 'gsub', subTxt));
       row.append(mk('span', 'gicon', info.icon), txt);
 
       const add = (label, cls, fn) => {
@@ -1020,19 +1139,29 @@
     });
   }
 
+  const gRank = document.getElementById('gRank');
+  const gBB = document.getElementById('gBB');
+  const gDraw = document.getElementById('gDraw');
+  function setView(v) {
+    gView = v;
+    gLobby.hidden = v !== 'lobby';
+    gRoom.hidden = v !== 'room';
+    gRank.hidden = v !== 'rank';
+    gBB.hidden = v !== 'bb';
+  }
   function showLobby() {
-    gLobby.hidden = false;
-    gRoom.hidden = true;
+    leaveBB();
+    setView('lobby');
     renderLobby();
   }
   function showRoom() {
-    gLobby.hidden = true;
-    gRoom.hidden = false;
+    leaveBB();
+    setView('room');
     gamesInfo.textContent = '';
   }
 
-  async function createGame(type) {
-    const r = await gameApi({ action: 'create', type });
+  async function createGame(type, extra) {
+    const r = await gameApi({ action: 'create', type, ...(extra || {}) });
     if (r.status === 200) enterRoom(r.data);
     else if (r.status === 409 && r.data) openGame(r.data.id);
     else alert('Impossible de créer la table pour le moment.');
@@ -1068,9 +1197,9 @@
   }
   gLeave.addEventListener('click', () => leaveRoom(false));
   gAgain.addEventListener('click', async () => {
-    const type = room.game.type;
+    const type = room.game.type, time = room.game.time;
     await leaveRoom(true);
-    createGame(type);
+    createGame(type, { time });
   });
 
   // ----- salle de jeu -----
@@ -1079,15 +1208,16 @@
     if (g.status === 'waiting') return 'En attente d’un adversaire… il peut te rejoindre depuis le lobby.';
     if (g.status === 'finished') {
       const why = g.reason ? ' (' + g.reason + ')' : '';
-      if (g.winner === 'draw') return 'Match nul 🤝';
+      if (g.winner === 'draw') return 'Match nul 🤝' + why;
       if (g.winner === null || g.winner === undefined) return 'Partie terminée' + why;
       if (seat >= 0) return (g.winner === seat ? '🏆 Tu as gagné !' : 'Tu as perdu…') + why;
       return '🏆 ' + g.players[g.winner].name + ' a gagné' + why;
     }
     if (g.type === 'pong') return seat >= 0 ? 'Bouge ta raquette : souris, doigt ou flèches ↑ ↓' : 'Tu regardes la partie';
-    return seat >= 0
+    const turnMsg = seat >= 0
       ? (g.turn === seat ? '🟢 À toi de jouer' : 'Tour de ' + g.players[g.turn].name + '…')
       : 'Tour de ' + g.players[g.turn].name;
+    return (g.type === 'echecs' && g.chess && g.chess.check >= 0 ? '⚠️ Échec ! ' : '') + turnMsg;
   }
 
   const canPlay = (g) => g.status === 'playing' && room.seat >= 0 && g.turn === room.seat;
@@ -1242,15 +1372,19 @@
     const chip = (i) => {
       const p = g.players[i];
       if (!p) return mk('span', 'chip wait', 'en attente…');
-      return mk('span', 'chip p' + i + (room.seat === i ? ' me' : ''), p.name);
+      return mk('span', 'chip p' + i + (room.seat === i ? ' me' : ''), p.name + (g.type === 'echecs' ? (g.white === i ? ' ⚪' : ' ⚫') : ''));
     };
     gHeader.replaceChildren(mk('strong', '', GAMES[g.type].icon + ' ' + GAMES[g.type].name), chip(0), mk('span', 'vs', 'VS'), chip(1));
     gStatus.textContent = statusText(g);
     gSpec.textContent = g.spectators ? '👁 ' + g.spectators + (g.spectators > 1 ? ' spectateurs' : ' spectateur') : '';
     gAgain.hidden = !(g.status === 'finished' && room.seat >= 0);
     gLeave.textContent = g.status === 'finished' || room.seat < 0 ? '← Retour au lobby' : g.status === 'waiting' ? 'Annuler la table' : 'Abandonner';
+    gDraw.hidden = !(g.type === 'echecs' && g.status === 'playing' && room.seat >= 0);
+    gDraw.disabled = g.drawOffer === room.seat;
+    gDraw.textContent = g.drawOffer === room.seat ? '🤝 Nulle proposée…' : g.drawOffer === 1 - room.seat ? '🤝 Accepter la nulle' : '🤝 Proposer la nulle';
     if (g.type === 'morpion') buildMorpion(g);
     else if (g.type === 'puissance4') buildP4(g);
+    else if (g.type === 'echecs') buildChess(g);
     else {
       if (gBoard.firstChild !== pongCanvas) gBoard.replaceChildren(pongCanvas);
       if (g.status === 'playing' && !pong) myY = lastSentY = PH / 2;
@@ -1258,9 +1392,362 @@
     }
   }
 
+  // ----- Échecs : plateau, pendule, promotion (les coups légaux viennent du serveur) -----
+  const GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
+  const START_COUNT = { q: 1, r: 2, b: 2, n: 2, p: 8 };
+  let chessSel = -1, chessPromo = null, chessMoves = -1;
+
+  const isWhitePc = (p) => p === p.toUpperCase();
+  function capturedBy(boardStr, white) { // pièces adverses manquantes sur l'échiquier
+    let out = '';
+    for (const t of 'qrbnp') {
+      const left = [...boardStr].filter((p) => p === (white ? t : t.toUpperCase())).length;
+      out += (GLYPH[t] + '\uFE0E').repeat(Math.max(0, START_COUNT[t] - left));
+    }
+    return out;
+  }
+  function playerBar(g, seat) {
+    const white = seat === g.white;
+    const bar = mk('div', 'cbar' + (g.status === 'playing' && g.turn === seat ? ' turn' : ''));
+    bar.append(mk('span', 'cname', (white ? '⚪ ' : '⚫ ') + (g.players[seat] ? g.players[seat].name : '…')));
+    const cap = mk('span', 'ccap', '');
+    const opp = mk('span', white ? 'b' : 'w', capturedBy(g.chess.board, white));
+    cap.append(opp);
+    bar.append(cap);
+    if (g.clock) { const ck = mk('span', 'cclock'); ck.dataset.seat = seat; bar.append(ck); }
+    return bar;
+  }
+  function pieceEl(p) { return mk('span', 'pc ' + (isWhitePc(p) ? 'w' : 'b'), GLYPH[p.toLowerCase()] + '\uFE0E'); }
+
+  function onSquare(g, i) {
+    const ch = g.chess, legal = ch.legal || {};
+    if (!canPlay(g)) return;
+    if (chessSel >= 0 && (legal[chessSel] || []).includes(i)) {
+      const toRow = Math.floor(i / 8);
+      if (ch.board[chessSel].toLowerCase() === 'p' && (toRow === 0 || toRow === 7)) { // promotion : on demande en quoi
+        chessPromo = { from: chessSel, to: i };
+        buildChess(g);
+        return;
+      }
+      postGame({ action: 'move', id: g.id, from: chessSel, to: i });
+      chessSel = -1;
+      return;
+    }
+    const p = ch.board[i];
+    chessSel = p !== '.' && isWhitePc(p) === (room.seat === g.white) && legal[i] ? i : -1;
+    buildChess(g);
+  }
+
+  function buildChess(g) {
+    const ch = g.chess;
+    if (!ch) { gBoard.replaceChildren(); return; }
+    if (ch.hist.length !== chessMoves) { chessMoves = ch.hist.length; chessSel = -1; chessPromo = null; }
+    const myWhite = room.seat < 0 ? true : room.seat === g.white; // les spectateurs voient du côté des blancs
+    const flip = !myWhite;
+    const bottomSeat = myWhite ? g.white : 1 - g.white;
+    const myTurn = canPlay(g);
+    const targets = myTurn && chessSel >= 0 ? (ch.legal[chessSel] || []) : [];
+
+    const grid = mk('div', 'csq-grid');
+    for (let rr = 0; rr < 8; rr++) {
+      for (let cc = 0; cc < 8; cc++) {
+        const r = flip ? 7 - rr : rr, c = flip ? 7 - cc : cc, i = r * 8 + c, p = ch.board[i];
+        const sq = mk('button', 'sq ' + ((r + c) % 2 ? 'dark' : 'light'));
+        sq.type = 'button';
+        sq.disabled = !myTurn || !!chessPromo;
+        sq.setAttribute('aria-label', 'abcdefgh'[c] + (8 - r));
+        if (i === chessSel) sq.classList.add('sel');
+        if (ch.last && ch.last.includes(i)) sq.classList.add('last');
+        if (ch.check === i) sq.classList.add('chk');
+        if (targets.includes(i)) sq.classList.add(p !== '.' ? 'cap' : 'dot');
+        if (p !== '.') sq.append(pieceEl(p));
+        if (cc === 0) sq.append(mk('i', 'co rk', String(8 - r)));
+        if (rr === 7) sq.append(mk('i', 'co fl', 'abcdefgh'[c]));
+        sq.addEventListener('click', () => onSquare(g, i));
+        grid.append(sq);
+      }
+    }
+    const wrap = mk('div', 'cwrap');
+    wrap.append(playerBar(g, 1 - bottomSeat), grid, playerBar(g, bottomSeat));
+    if (chessPromo) { // choix de la pièce de promotion
+      const box = mk('div', 'promo');
+      for (const t of 'qrbn') {
+        const b = mk('button', '');
+        b.type = 'button';
+        b.setAttribute('aria-label', 'Promotion');
+        b.append(pieceEl(room.seat === g.white ? t.toUpperCase() : t));
+        b.addEventListener('click', () => {
+          postGame({ action: 'move', id: g.id, from: chessPromo.from, to: chessPromo.to, promo: t });
+          chessPromo = null;
+          chessSel = -1;
+        });
+        box.append(b);
+      }
+      wrap.append(box);
+    }
+    const sans = ch.hist.map((m, k) => (k % 2 === 0 ? Math.floor(k / 2) + 1 + '. ' : '') + m.slice(0, 2) + '–' + m.slice(2));
+    const moves = mk('div', 'cmoves', sans.slice(-40).join('  '));
+    wrap.append(moves);
+    gBoard.replaceChildren(wrap);
+    moves.scrollTop = moves.scrollHeight;
+    tickClocks();
+  }
+
+  const fmtClock = (ms) => (ms < 10000 ? (ms / 1000).toFixed(1) : Math.floor(Math.ceil(ms / 1000) / 60) + ':' + String(Math.ceil(ms / 1000) % 60).padStart(2, '0'));
+  function tickClocks() { // la pendule défile en local entre deux messages du serveur
+    if (!room || !room.game || room.game.type !== 'echecs' || !room.game.clock) return;
+    const g = room.game, ck = g.clock, rem = ck.rem.slice();
+    if (ck.running && g.status === 'playing') rem[ck.turn] -= performance.now() - g.at;
+    gBoard.querySelectorAll('.cclock').forEach((el) => {
+      const ms = Math.max(0, rem[Number(el.dataset.seat)]);
+      el.textContent = fmtClock(ms);
+      el.classList.toggle('low', ms < 20000);
+    });
+  }
+  setInterval(tickClocks, 100);
+  gDraw.addEventListener('click', () => { if (room) postGame({ action: 'draw', id: room.id }); });
+
+  // ----- Classement -----
+  const gRankBtn = document.getElementById('gRankBtn');
+  const rankTabs = document.getElementById('rankTabs');
+  const rankList = document.getElementById('rankList');
+  const RANK_TABS = [['all', 'Toutes les victoires'], ['morpion', 'Morpion'], ['puissance4', 'Puissance 4'], ['pong', 'Pong'], ['echecs', 'Échecs'], ['bb', 'BlockBlast']];
+  let rankTab = 'all';
+  const sumOf = (o) => Object.values(o || {}).reduce((a, b) => a + b, 0);
+  const winsIn = (p, tab) => (tab === 'all' ? sumOf(p.w) : (p.w[tab] || 0));
+  const lossIn = (p, tab) => (tab === 'all' ? sumOf(p.l) : (p.l[tab] || 0));
+  const drawIn = (p, tab) => (tab === 'all' ? sumOf(p.d) : (p.d[tab] || 0));
+  const medal = (i) => ['🥇', '🥈', '🥉'][i] || String(i + 1);
+
+  function renderRank() {
+    rankTabs.replaceChildren();
+    RANK_TABS.forEach(([id, label]) => {
+      const b = mk('button', 'rtab' + (id === rankTab ? ' on' : ''), label);
+      b.type = 'button';
+      b.addEventListener('click', () => { rankTab = id; renderRank(); });
+      rankTabs.append(b);
+    });
+    rankList.replaceChildren();
+    let rows;
+    if (rankTab === 'bb') {
+      rows = board.bb.map((p) => ({ cid: p.cid, name: p.name, big: p.score, unit: 'pts', small: '' }));
+    } else {
+      rows = board.players
+        .map((p) => ({ cid: p.cid, name: p.name, w: winsIn(p, rankTab), l: lossIn(p, rankTab), d: drawIn(p, rankTab) }))
+        .filter((p) => p.w + p.l + p.d > 0)
+        .sort((a, b) => b.w - a.w || a.l - b.l)
+        .map((p) => ({ cid: p.cid, name: p.name, big: p.w, unit: p.w > 1 ? 'victoires' : 'victoire', small: 'V ' + p.w + ' · D ' + p.l + ' · N ' + p.d + ' · ' + Math.round((100 * p.w) / (p.w + p.l + p.d)) + ' %' }));
+    }
+    if (!rows.length) {
+      rankList.append(mk('p', 'gempty', rankTab === 'bb' ? 'Personne n’a encore de score. Lance une partie de BlockBlast !' : 'Personne n’a encore joué ici. Lance un match !'));
+    }
+    rows.slice(0, 50).forEach((r, i) => {
+      const row = mk('div', 'rrow' + (r.cid === cid ? ' me' : ''));
+      const name = mk('div', 'rname', r.name + (r.cid === cid ? ' (toi)' : ''));
+      if (r.small) name.append(mk('small', '', r.small));
+      row.append(mk('span', 'rrank', medal(i)), name, mk('span', 'rwins', r.big + (r.unit === 'pts' ? ' pts' : '')));
+      if (r.unit !== 'pts') row.lastChild.title = r.unit;
+      rankList.append(row);
+    });
+    document.getElementById('rankNote').textContent = 'Le classement compte les parties à deux terminées (abandon et temps écoulé inclus). Il est remis à zéro si le serveur redémarre.';
+  }
+  function showRank() {
+    leaveBB();
+    setView('rank');
+    renderRank();
+  }
+  function renderTop() { // petit podium dans le lobby
+    const top = board.players
+      .map((p) => ({ name: p.name, w: sumOf(p.w) }))
+      .filter((p) => p.w > 0)
+      .sort((a, b) => b.w - a.w)
+      .slice(0, 3);
+    document.getElementById('gTop').textContent = top.length ? '🏆 ' + top.map((p, i) => medal(i) + ' ' + p.name + ' (' + p.w + ')').join('  ·  ') : '';
+  }
+  gRankBtn.addEventListener('click', showRank);
+  document.getElementById('rankBack').addEventListener('click', showLobby);
+
+  // ----- BlockBlast : partie locale (code identique au serveur), score vérifié par rejeu -----
+  const bbBoardEl = document.getElementById('bbBoard');
+  const bbTray = document.getElementById('bbTray');
+  const bbOver = document.getElementById('bbOver');
+  const bbScoreEl = document.getElementById('bbScore');
+  const bbBestEl = document.getElementById('bbBest');
+  const bbMsg = document.getElementById('bbMsg');
+  const BB_COLORS = ['', '#ff5d73', '#ffc83d', '#4cd47a', '#4cc9f0', '#9b6bff', '#ff8a3d', '#f06bd6'];
+  const bbCells = [];
+  for (let i = 0; i < 64; i++) { const c = mk('div', 'bbcell'); bbCells.push(c); bbBoardEl.append(c); }
+  let bb = null;      // { state, run, moves, submitted, busy }
+  let bbDrag = null;
+  let bbBest = Number(localStorage.getItem('bbBest') || 0);
+  let bbMsgTimer = 0;
+
+  async function bbApi(body, retry) {
+    try {
+      const res = await fetch('/blockblast', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cid, key, ...body }),
+      });
+      if (res.status === 429 && !retry) { await new Promise((r) => setTimeout(r, 250)); return bbApi(body, true); }
+      const text = await res.text();
+      return { status: res.status, data: text ? JSON.parse(text) : null };
+    } catch (err) {
+      return { status: 0, data: null };
+    }
+  }
+
+  function submitBB() { // envoie la partie au serveur, qui la rejoue pour vérifier le score
+    if (!bb || bb.submitted || !bb.moves.length) return Promise.resolve(null);
+    bb.submitted = true;
+    return bbApi({ action: 'submit', run: bb.run, moves: bb.moves });
+  }
+  function leaveBB() { // on quitte la page : la partie en cours compte quand même
+    if (bb && !bb.submitted && bb.moves.length) submitBB();
+  }
+
+  async function openBB() {
+    if (!window.BB) { alert('BlockBlast n’a pas pu se charger, recharge la page.'); return; }
+    setView('bb');
+    if (bb && !bb.state.over && !bb.submitted) { renderBB(); return; } // on reprend la partie en cours
+    newBB();
+  }
+  async function newBB() {
+    await submitBB();
+    bbOver.hidden = true;
+    const r = await bbApi({ action: 'start' });
+    if (r.status !== 200) { bb = null; alert('Impossible de démarrer une partie pour le moment.'); setView('lobby'); renderLobby(); return; }
+    bb = { state: BB.create(r.data.seed), run: r.data.run, moves: [], submitted: false, busy: false };
+    renderBB();
+  }
+
+  function paintBoard(cells, popSet) {
+    bbCells.forEach((el, i) => {
+      el.className = 'bbcell' + (cells[i] ? ' f' : '') + (popSet && popSet.has(i) ? ' pop' : '');
+      el.style.background = cells[i] ? BB_COLORS[cells[i]] : '';
+    });
+  }
+  const bbFitsAnywhere = (shape) => {
+    for (let r = 0; r <= 8 - shape.h; r++) for (let c = 0; c <= 8 - shape.w; c++) if (BB.fits(bb.state.board, shape, r, c)) return true;
+    return false;
+  };
+  function pieceGrid(shape, cellPx, gap, cls) {
+    const el = mk('div', cls);
+    el.style.gridTemplateColumns = 'repeat(' + shape.w + ', ' + cellPx + 'px)';
+    el.style.gap = gap + 'px';
+    const on = new Set(shape.cells.map(([r, c]) => r * shape.w + c));
+    for (let i = 0; i < shape.w * shape.h; i++) {
+      const cell = mk('i');
+      cell.style.width = cell.style.height = cellPx + 'px';
+      if (on.has(i)) cell.style.background = BB_COLORS[shape.color];
+      else { cell.style.boxShadow = 'none'; }
+      el.append(cell);
+    }
+    return el;
+  }
+
+  function renderBB() {
+    if (!bb) return;
+    const s = bb.state;
+    paintBoard(s.board);
+    bbScoreEl.textContent = s.score;
+    bbBestEl.textContent = Math.max(bbBest, s.score);
+    bbTray.replaceChildren();
+    s.pieces.forEach((k, slot) => {
+      const holder = mk('div', 'bbslot');
+      if (k >= 0) {
+        const shape = BB.SHAPES[k];
+        const el = pieceGrid(shape, 22, 2, 'bbpiece' + (bbFitsAnywhere(shape) ? '' : ' dead'));
+        el.addEventListener('pointerdown', (e) => startDrag(e, slot, el));
+        holder.append(el);
+      }
+      bbTray.append(holder);
+    });
+  }
+
+  function bbOrigin() { // case en haut à gauche et pas d'une case à l'autre
+    const a = bbCells[0].getBoundingClientRect(), b = bbCells[1].getBoundingClientRect();
+    return { left: a.left, top: a.top, stride: b.left - a.left, size: a.width };
+  }
+  function clearPreview() { bbCells.forEach((el) => el.classList.remove('pv')); }
+
+  function startDrag(e, slot, pieceEl2) {
+    if (!bb || bb.busy || bb.state.over || bbDrag) return;
+    e.preventDefault();
+    const shape = BB.SHAPES[bb.state.pieces[slot]];
+    const o = bbOrigin();
+    const ghost = pieceGrid(shape, o.size, o.stride - o.size, 'bbghost');
+    document.body.append(ghost);
+    pieceEl2.style.opacity = '.25';
+    bbDrag = { slot, shape, ghost, o, src: pieceEl2, r: -1, c: -1, ok: false, touch: e.pointerType !== 'mouse' };
+    moveDrag(e);
+  }
+  function moveDrag(e) {
+    if (!bbDrag) return;
+    const { shape, ghost, o } = bbDrag;
+    const w = shape.w * o.stride - (o.stride - o.size), h = shape.h * o.stride - (o.stride - o.size);
+    const lift = bbDrag.touch ? o.stride * 1.7 : 0; // sur téléphone, la pièce passe au-dessus du doigt
+    const left = e.clientX - w / 2, top = e.clientY - lift - h / 2;
+    ghost.style.transform = 'translate(' + left + 'px,' + top + 'px)';
+    const c = Math.round((left - o.left) / o.stride), r = Math.round((top - o.top) / o.stride);
+    bbDrag.r = r; bbDrag.c = c;
+    bbDrag.ok = BB.fits(bb.state.board, shape, r, c);
+    clearPreview();
+    if (bbDrag.ok) shape.cells.forEach(([dr, dc]) => bbCells[(r + dr) * 8 + c + dc].classList.add('pv'));
+  }
+  function endDrag(e, cancelled) {
+    if (!bbDrag) return;
+    const d = bbDrag;
+    bbDrag = null;
+    d.ghost.remove();
+    d.src.style.opacity = '';
+    clearPreview();
+    if (cancelled || !d.ok || !bb || bb.busy) return;
+    const res = BB.place(bb.state, d.slot, d.r, d.c);
+    if (!res) return;
+    bb.moves.push([d.slot, d.r, d.c]);
+    if (res.lines) { // on montre les lignes qui éclatent avant de les retirer
+      bb.busy = true;
+      paintBoard(res.before, new Set(res.cleared));
+      bbScoreEl.textContent = bb.state.score;
+      setTimeout(() => { bb.busy = false; renderBB(); if (bb.state.over) endBB(); }, 270);
+      bbFlash((res.lines > 1 ? res.lines + ' lignes ! ' : 'Ligne ! ') + (bb.state.combo > 1 ? 'Combo ×' + bb.state.combo + ' ' : '') + '+' + res.gained);
+    } else {
+      renderBB();
+      if (bb.state.over) endBB();
+    }
+  }
+  function bbFlash(text) {
+    bbMsg.textContent = text;
+    clearTimeout(bbMsgTimer);
+    bbMsgTimer = setTimeout(() => { bbMsg.textContent = ''; }, 1700);
+  }
+  document.addEventListener('pointermove', moveDrag);
+  document.addEventListener('pointerup', (e) => endDrag(e, false));
+  document.addEventListener('pointercancel', (e) => endDrag(e, true));
+
+  async function endBB() {
+    const score = bb.state.score;
+    document.getElementById('bbFinal').textContent = score + ' pts';
+    document.getElementById('bbRank').textContent = 'Vérification du score…';
+    bbOver.hidden = false;
+    if (score > bbBest) { bbBest = score; localStorage.setItem('bbBest', String(bbBest)); }
+    bbBestEl.textContent = bbBest;
+    const r = await submitBB();
+    document.getElementById('bbRank').textContent = r && r.status === 200
+      ? 'Ton record : ' + r.data.best + ' pts · ' + r.data.rank + (r.data.rank === 1 ? 'er' : 'e') + ' au classement'
+      : 'Score non enregistré (connexion ?)';
+  }
+  document.getElementById('bbAgain').addEventListener('click', newBB);
+  document.getElementById('bbNew').addEventListener('click', () => { if (!bb || bb.state.over || confirm('Recommencer ? Ta partie en cours est enregistrée telle quelle.')) newBB(); });
+  document.getElementById('bbBack').addEventListener('click', showLobby);
+
   function openGames() {
     gamesPage.hidden = false;
-    if (room) { showRoom(); renderRoom(); } else showLobby();
+    if (room) { showRoom(); renderRoom(); }
+    else if (gView === 'bb' && bb) setView('bb');
+    else if (gView === 'rank') showRank();
+    else showLobby();
   }
   function closeGames() { gamesPage.hidden = true; } // la partie reste ouverte, on peut la reprendre
   gamesBtn.addEventListener('click', openGames);
@@ -1705,8 +2192,14 @@
     gamesBtn.classList.toggle('live', lobby.some((g) => g.status === 'waiting' && !isMine(g)));
     if (!gamesPage.hidden && !gLobby.hidden) renderLobby();
   });
+  es.addEventListener('leaderboard', (e) => {
+    board = JSON.parse(e.data);
+    if (!gamesPage.hidden && gView === 'rank') renderRank();
+    if (!gamesPage.hidden && gView === 'lobby') renderTop();
+  });
   es.addEventListener('game', (e) => {
     const g = JSON.parse(e.data);
+    g.at = performance.now(); // pour faire défiler la pendule entre deux messages
     if (g.closed) {
       gameCache.delete(g.id);
       if (room && room.id === g.id) {
