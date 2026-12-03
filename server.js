@@ -23,6 +23,14 @@ const files = new Map();    // id du fichier -> { buf, name, kind, size }
 const clients = new Set();
 const lastSend = new Map(); // anti-spam par IP
 let nextId = 1;
+const AVATAR_FILE = path.join(__dirname, 'photos-profil.json');
+const MAX_AVATAR = 60000, MAX_AVATARS = 500;
+const avatars = new Map(); // cid -> photo de profil (petit JPEG en base64)
+try { for (const [c, v] of JSON.parse(fs.readFileSync(AVATAR_FILE, 'utf8'))) avatars.set(c, v); } catch { /* pas encore de fichier */ }
+const NAME_FILE = path.join(__dirname, 'nom-du-chat.json');
+const DEFAULT_CHAT_NAME = 'Chat de classe';
+let chatName = DEFAULT_CHAT_NAME; // nom du chat, commun à tout le monde
+try { chatName = String(JSON.parse(fs.readFileSync(NAME_FILE, 'utf8'))).slice(0, 30) || DEFAULT_CHAT_NAME; } catch { /* pas encore de fichier */ }
 let video = null;      // vidéo regardée ensemble : { id, playing, position, at, by } ou null
 let background = null; // fond d'écran commun à tout le monde : null, { type: 'preset', id } ou { type: 'image', value }
 let fileBytes = 0;
@@ -1488,6 +1496,8 @@ const server = http.createServer((req, res) => {
     if (sid) sseBySid.set(sid, res);
     clients.add(res);
     res.write('event: history\ndata: ' + JSON.stringify(history) + '\n\n');
+    res.write('event: avatars\ndata: ' + JSON.stringify([...avatars]) + '\n\n');
+    res.write('event: chatname\ndata: ' + JSON.stringify(chatName) + '\n\n');
     res.write('event: bg\ndata: ' + JSON.stringify(background) + '\n\n');
     res.write('event: video\ndata: ' + JSON.stringify(videoSnapshot()) + '\n\n');
     res.write('event: games\ndata: ' + JSON.stringify(lobbyList()) + '\n\n');
@@ -1785,6 +1795,44 @@ const server = http.createServer((req, res) => {
       }
       background = bg;
       broadcast('bg', background);
+      res.writeHead(204);
+      res.end();
+    });
+    return;
+  }
+
+  // photo de profil : chacun ne peut changer que la sienne (clé secrète liée à son cid)
+  if (req.method === 'POST' && url === '/avatar') {
+    readJson(req, res, (data) => {
+      if (tooFast(req, 'avatar', 1500, data.key)) { res.writeHead(429); return res.end(); }
+      const cid = String(data.cid || '');
+      const id = identities.get(cid);
+      if (!id || id.key !== String(data.key || '')) { res.writeHead(403); return res.end(); }
+      const image = String(data.image || '');
+      if (image && (image.length > MAX_AVATAR || !IMAGE_RE.test(image))) { res.writeHead(400); return res.end(); }
+      if (image && !avatars.has(cid) && avatars.size >= MAX_AVATARS) avatars.delete(avatars.keys().next().value);
+      if (image) avatars.set(cid, image); else avatars.delete(cid); // image vide = retirer sa photo
+      fs.writeFile(AVATAR_FILE, JSON.stringify([...avatars]), () => {});
+      broadcast('avatar', { cid, image });
+      res.writeHead(204);
+      res.end();
+    });
+    return;
+  }
+
+  // renommer le chat pour tout le monde (avec le code si ADMIN_CODE est défini)
+  if (req.method === 'POST' && url === '/chatname') {
+    readJson(req, res, (data) => {
+      if (tooFast(req, 'name', 1000)) { res.writeHead(429); return res.end(); }
+      if (ADMIN_CODE) {
+        const given = Buffer.from(String(data.code || ''));
+        const expected = Buffer.from(ADMIN_CODE);
+        if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) { res.writeHead(403); return res.end(); }
+      }
+      const name = String(data.name || '').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, 30);
+      chatName = name || DEFAULT_CHAT_NAME; // vide = on revient au nom d'origine
+      fs.writeFile(NAME_FILE, JSON.stringify(chatName), () => {});
+      broadcast('chatname', chatName);
       res.writeHead(204);
       res.end();
     });
