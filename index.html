@@ -259,8 +259,8 @@
   .cclock { min-width: 84px; padding: 4px 12px; font-size: 20px; text-align: center; font-variant-numeric: tabular-nums; background: #1d2640; border: 1px solid #2c3a63; border-radius: 10px; }
   .cbar.turn .cclock { background: #1f6f43; border-color: #4cd47a; }
   .cclock.low { color: #ff7b7b; }
-  .csq-grid { display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; overflow: hidden; border: 2px solid #2c3a63; border-radius: 10px; }
-  .sq { position: relative; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 0; }
+  .csq-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: repeat(8, minmax(0, 1fr)); aspect-ratio: 1; overflow: hidden; border: 2px solid #2c3a63; border-radius: 10px; }
+  .sq { min-width: 0; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 0; }
   .sq.light { background: #e9edf8; }
   .sq.dark { background: #6d86c6; }
   .sq:disabled { opacity: 1; cursor: default; }
@@ -828,7 +828,7 @@
     </div>
     <div id="gShop" class="gwrap" hidden>
       <div class="shophead"><h2>🛍️ Boutique de skins</h2><span class="coinbadge">💾 <span id="shopCoins">0</span> bytes</span></div>
-      <p id="shopNote" class="gnote">Ton oiseau, c’est ta tête. Gagne des bytes 💾 en jouant à Flappy Bird (1 tuyau = 1 byte) pour débloquer des skins.</p>
+      <p id="shopNote" class="gnote">Ton oiseau, c’est ta tête. Gagne des bytes 💾 sur tous les jeux et au casino pour débloquer des skins.</p>
       <div id="shopGrid" class="shopgrid"></div>
       <p class="gnote">Bytes et skins sont gardés sur le serveur (ils repartent à zéro si le serveur redémarre, comme le classement).</p>
       <div class="gactions">
@@ -846,8 +846,8 @@
         </div>
         <div class="casino-balance">
           <span>PORTEFEUILLE</span>
-          <strong id="casinoBalance">100,00 €</strong>
-          <small>Crédits de démonstration</small>
+          <strong id="casinoBalance">0 💾</strong>
+          <small>Bytes · monnaie de tous les jeux</small>
         </div>
       </div>
       <div class="casino-tabs" role="tablist" aria-label="Jeux du casino">
@@ -864,7 +864,7 @@
           <div>
             <span class="casino-eyebrow">BIENVENUE DANS L'ARÈNE</span>
             <h2>À toi de jouer.</h2>
-            <p>Les portes sont ouvertes. Choisis ta table, mise tes crédits fictifs et tente ta chance.</p>
+            <p>Les portes sont ouvertes. Choisis ta table, mise tes bytes et tente ta chance.</p>
           </div>
           <div class="casino-welcome-mark">♠</div>
         </div>
@@ -883,11 +883,11 @@
         </div>
         <div class="casino-summary-grid">
           <div class="casino-stat"><span>PARTIES JOUÉES</span><strong id="casinoStatRounds">0</strong></div>
-          <div class="casino-stat"><span>TOTAL MISÉ</span><strong id="casinoStatStaked">0,00 €</strong></div>
-          <div class="casino-stat"><span>TOTAL GAGNÉ</span><strong id="casinoStatWon">0,00 €</strong></div>
-          <div class="casino-stat"><span>MEILLEUR GAIN</span><strong id="casinoStatBest">0,00 €</strong></div>
+          <div class="casino-stat"><span>TOTAL MISÉ</span><strong id="casinoStatStaked">0 💾</strong></div>
+          <div class="casino-stat"><span>TOTAL GAGNÉ</span><strong id="casinoStatWon">0 💾</strong></div>
+          <div class="casino-stat"><span>MEILLEUR GAIN</span><strong id="casinoStatBest">0 💾</strong></div>
         </div>
-        <p class="casino-disclaimer">Jeu de démonstration avec crédits fictifs, sans argent réel, sans dépôt et sans retrait. Le portefeuille casino est distinct des bytes 💾 de la boutique Flappy Bird.</p>
+        <p class="casino-disclaimer">Les bytes 💾 sont une monnaie fictive, sans argent réel. Le même solde sert aux jeux, au casino et à la boutique. Pour en regagner : joue aux autres jeux.</p>
       </section>
 
       <section class="casino-view" data-casino-view="horses" hidden>
@@ -908,9 +908,9 @@
               <div class="horse-select-row"><label for="horseSecond">2e</label><select id="horseSecond"></select></div>
               <div class="horse-select-row"><label for="horseThird">3e</label><select id="horseThird"></select></div>
             </div>
-            <div class="horse-stake-row"><label for="horseStake">Mise (€)</label><input id="horseStake" type="number" min="1" max="1000" step="1" value="10"></div>
+            <div class="horse-stake-row"><label for="horseStake">Mise (💾)</label><input id="horseStake" type="number" min="1" max="1000" step="1" value="10"></div>
             <div class="horse-payout-preview" id="horsePayoutPreview">Gain potentiel : —</div>
-            <div class="horse-multipliers"><span>Tiercé dans l'ordre <b>×20</b></span><span>Tiercé dans le désordre <b>×5</b></span></div>
+            <div class="horse-multipliers"><span>Le gain dépend des cotes des chevaux choisis</span></div>
             <button type="button" id="horseStart" class="casino-primary">Valider le pari & lancer la course</button>
             <p id="horseBetError" class="casino-feedback" aria-live="polite"></p>
           </div>
@@ -940,11 +940,11 @@
           <div class="casino-panel roulette-bet-panel">
             <div class="casino-panel-head"><div><span class="casino-eyebrow">TABLE DE MISE</span><h3>Choisis tes jetons</h3></div><span class="casino-panel-icon">🎯</span></div>
             <div id="rouletteChips" class="roulette-chips">
-              <button type="button" data-chip="5" class="roulette-chip selected">5 €</button>
-              <button type="button" data-chip="10" class="roulette-chip">10 €</button>
-              <button type="button" data-chip="25" class="roulette-chip">25 €</button>
-              <button type="button" data-chip="50" class="roulette-chip">50 €</button>
-              <button type="button" data-chip="100" class="roulette-chip">100 €</button>
+              <button type="button" data-chip="5" class="roulette-chip selected">5 💾</button>
+              <button type="button" data-chip="10" class="roulette-chip">10 💾</button>
+              <button type="button" data-chip="25" class="roulette-chip">25 💾</button>
+              <button type="button" data-chip="50" class="roulette-chip">50 💾</button>
+              <button type="button" data-chip="100" class="roulette-chip">100 💾</button>
             </div>
             <div class="roulette-bet-grid" id="rouletteBetGrid">
               <button type="button" class="bet-zero" data-bet="number:0">0</button>
@@ -961,14 +961,14 @@
                 <button type="button" data-bet="high">19–36<br><small>×2</small></button>
               </div>
             </div>
-            <div class="roulette-slip-head"><b>TES MISES</b><span id="rouletteSlipTotal">0,00 €</span></div>
+            <div class="roulette-slip-head"><b>TES MISES</b><span id="rouletteSlipTotal">0 💾</span></div>
             <div id="rouletteSlip" class="roulette-slip"><p>Aucune mise placée.</p></div>
             <div class="roulette-actions">
               <button type="button" id="rouletteUndo" class="casino-secondary">Annuler la dernière</button>
               <button type="button" id="rouletteClear" class="casino-secondary">Tout effacer</button>
             </div>
             <div class="roulette-controls">
-              <span>Solde après validation <b id="rouletteAfterBalance">100,00 €</b></span>
+              <span>Solde après validation <b id="rouletteAfterBalance">100 💾</b></span>
               <button type="button" id="rouletteSpin" class="casino-primary">Rien ne va plus</button>
             </div>
             <p id="rouletteFeedback" class="casino-feedback" aria-live="polite"></p>
@@ -986,37 +986,37 @@
           <div class="poker-felt">
             <div class="poker-seat-label">CROUPIER <span id="pokerDealerStatus">EN ATTENTE</span></div>
             <div class="poker-cards" id="pokerDealerCards"><div class="playing-card card-back">✦</div><div class="playing-card card-back">✦</div><div class="playing-card card-back">✦</div><div class="playing-card card-back">✦</div><div class="playing-card card-back">✦</div></div>
-            <div class="poker-pot">POT <strong id="pokerPot">0,00 €</strong></div>
+            <div class="poker-pot">POT <strong id="pokerPot">0 💾</strong></div>
             <div class="poker-cards player-cards" id="pokerPlayerCards"><div class="playing-card card-back">✦</div><div class="playing-card card-back">✦</div><div class="playing-card card-back">✦</div><div class="playing-card card-back">✦</div><div class="playing-card card-back">✦</div></div>
             <div class="poker-seat-label player-label">TOI <span id="pokerPlayerStatus">À LA TABLE</span></div>
             <div class="poker-message" id="pokerMessage" aria-live="polite">Victor mélange les cartes. Choisis ta mise pour commencer.</div>
           </div>
           <div class="poker-controls casino-panel">
             <div class="casino-panel-head"><div><span class="casino-eyebrow">TA MISE</span><h3>Entre dans la partie</h3></div><span class="casino-panel-icon">🂡</span></div>
-            <div class="poker-stakes"><button type="button" data-poker-stake="5" class="selected">5 €</button><button type="button" data-poker-stake="10">10 €</button><button type="button" data-poker-stake="25">25 €</button><button type="button" data-poker-stake="50">50 €</button><button type="button" data-poker-stake="100">100 €</button></div>
+            <div class="poker-stakes"><button type="button" data-poker-stake="5" class="selected">5 💾</button><button type="button" data-poker-stake="10">10 💾</button><button type="button" data-poker-stake="25">25 💾</button><button type="button" data-poker-stake="50">50 💾</button><button type="button" data-poker-stake="100">100 💾</button></div>
             <div class="poker-action-row"><button type="button" class="casino-primary" id="pokerDeal">Distribuer les cartes</button><button type="button" class="casino-secondary" id="pokerNew" disabled>Nouvelle main</button></div>
-            <p class="casino-feedback" id="pokerFeedback" aria-live="polite">Main gagnante = mise ×2. Les cartes sont tirées au hasard.</p>
+            <p class="casino-feedback" id="pokerFeedback" aria-live="polite">Main gagnante = mise ×1,9. Les cartes sont tirées au hasard.</p>
           </div>
         </div>
       </section>
 
       <section class="casino-view" data-casino-view="ranking" hidden>
-        <div class="casino-section-head"><div><span class="casino-eyebrow">CLASSEMENT LOCAL</span><h2>Les joueurs du casino</h2><p>Ton solde comparé à huit profils simulés.</p></div><div class="casino-pill">8 BOTS + TOI</div></div>
+        <div class="casino-section-head"><div><span class="casino-eyebrow">CLASSEMENT DE LA CLASSE</span><h2>Les joueurs du casino</h2><p>Qui a le plus de bytes ?</p></div><div class="casino-pill">TOP 30</div></div>
         <div id="casinoRanking" class="casino-ranking"></div>
-        <p class="casino-disclaimer">Les huit autres profils sont des bots simulés localement. Ce classement n'est pas synchronisé entre les utilisateurs de la messagerie.</p>
+        
       </section>
 
       <section class="casino-view" data-casino-view="history" hidden>
         <div class="casino-section-head"><div><span class="casino-eyebrow">TON ACTIVITÉ</span><h2>Historique & statistiques</h2><p>Transactions du portefeuille et résultats de tes jeux.</p></div></div>
         <div class="casino-summary-grid casino-history-stats">
           <div class="casino-stat"><span>PARTIES JOUÉES</span><strong id="historyRounds">0</strong></div>
-          <div class="casino-stat"><span>MISES CUMULÉES</span><strong id="historyStaked">0,00 €</strong></div>
-          <div class="casino-stat"><span>GAINS CRÉDITÉS</span><strong id="historyWon">0,00 €</strong></div>
-          <div class="casino-stat"><span>RÉSULTAT NET</span><strong id="historyNet">0,00 €</strong></div>
+          <div class="casino-stat"><span>MISES CUMULÉES</span><strong id="historyStaked">0 💾</strong></div>
+          <div class="casino-stat"><span>GAINS CRÉDITÉS</span><strong id="historyWon">0 💾</strong></div>
+          <div class="casino-stat"><span>RÉSULTAT NET</span><strong id="historyNet">0 💾</strong></div>
         </div>
         <div id="casinoHistory" class="casino-history"></div>
-        <div class="casino-history-actions"><button type="button" id="casinoRecharge" class="casino-secondary">Recharge de démonstration +1 000 €</button><button type="button" id="casinoReset" class="casino-secondary">Réinitialiser le casino</button></div>
-        <p class="casino-disclaimer">La recharge est une fonction de test, affichée dans l'historique. Elle ne représente aucun dépôt réel.</p>
+        <div class="casino-history-actions"><button type="button" id="casinoReset" class="casino-secondary">Effacer mon historique</button></div>
+        <p class="casino-disclaimer">L’historique est gardé sur cet appareil ; le solde est gardé par le serveur.</p>
       </section>
       <div class="casino-footer-actions"><button type="button" class="plain" id="casinoBackLobby">← Retour aux jeux</button></div>
     </div>
@@ -1594,12 +1594,12 @@
   const gamesInfo = document.getElementById('gamesInfo');
 
   const GAMES = {
-    morpion: { name: 'Morpion', icon: '❌⭕', rule: 'Aligne 3 symboles avant ton adversaire.' },
-    puissance4: { name: 'Puissance 4', icon: '🔴🟡', rule: 'Aligne 4 jetons, en ligne, colonne ou diagonale.' },
-    pong: { name: 'Pong', icon: '🏓', rule: 'Premier à 7 points. Souris, doigt ou flèches ↑ ↓.' },
-    echecs: { name: 'Échecs', icon: '♞♘', rule: 'Règles complètes. Choisis ta pendule.' },
-    blockblast: { name: 'BlockBlast', icon: '🧱', rule: 'Solo : pose les blocs, efface des lignes, bats le classement.', solo: true },
-    dessin: { name: 'Dessin', icon: '🎨', rule: 'Ouvert à tous, sans limite : un joueur dessine un mot au hasard, les autres devinent.', solo: true, cta: 'Rejoindre' },
+    morpion: { name: 'Morpion', icon: '❌⭕', rule: 'Aligne 3 symboles avant ton adversaire. Victoire : 5 💾.' },
+    puissance4: { name: 'Puissance 4', icon: '🔴🟡', rule: 'Aligne 4 jetons, en ligne, colonne ou diagonale. Victoire : 10 💾.' },
+    pong: { name: 'Pong', icon: '🏓', rule: 'Premier à 7 points. Souris, doigt ou flèches ↑ ↓. Victoire : 15 💾.' },
+    echecs: { name: 'Échecs', icon: '♞♘', rule: 'Règles complètes. Choisis ta pendule. Victoire : 25 💾.' },
+    blockblast: { name: 'BlockBlast', icon: '🧱', rule: 'Solo : pose les blocs, efface des lignes. 20 points = 1 💾.', solo: true },
+    dessin: { name: 'Dessin', icon: '🎨', rule: 'Ouvert à tous, sans limite : un joueur dessine un mot au hasard, les autres devinent et gagnent des 💾.', solo: true, cta: 'Rejoindre' },
     flappy: { name: 'Flappy Bird', icon: '🐦', rule: 'Solo : ton oiseau, c’est ta tête. Gagne des bytes 💾 pour la boutique de skins.', solo: true },
   };
   const CHESS_TIMES = [['none', 'Sans limite'], ['1+0', '1 min'], ['3+0', '3 min'], ['3+2', '3 min + 2 s'], ['5+0', '5 min'], ['10+0', '10 min'], ['15+10', '15 min + 10 s']];
@@ -1785,9 +1785,10 @@
     if (g.status === 'waiting') return 'En attente d’un adversaire… il peut te rejoindre depuis le lobby.';
     if (g.status === 'finished') {
       const why = g.reason ? ' (' + g.reason + ')' : '';
-      if (g.winner === 'draw') return 'Match nul 🤝' + why;
+      const gain = seat >= 0 && g.reward && g.reward[seat] ? ' · +' + g.reward[seat] + ' 💾' : '';
+      if (g.winner === 'draw') return 'Match nul 🤝' + why + gain;
       if (g.winner === null || g.winner === undefined) return 'Partie terminée' + why;
-      if (seat >= 0) return (g.winner === seat ? '🏆 Tu as gagné !' : 'Tu as perdu…') + why;
+      if (seat >= 0) return (g.winner === seat ? '🏆 Tu as gagné !' : 'Tu as perdu…') + why + gain;
       return '🏆 ' + g.players[g.winner].name + ' a gagné' + why;
     }
     if (g.type === 'pong') return seat >= 0 ? 'Bouge ta raquette : souris, doigt ou flèches ↑ ↓' : 'Tu regardes la partie';
@@ -2313,7 +2314,7 @@
     bbBestEl.textContent = bbBest;
     const r = await submitBB();
     document.getElementById('bbRank').textContent = r && r.status === 200
-      ? 'Ton record : ' + r.data.best + ' pts · ' + r.data.rank + (r.data.rank === 1 ? 'er' : 'e') + ' au classement'
+      ? '+' + r.data.earned + ' 💾 · Ton record : ' + r.data.best + ' pts · ' + r.data.rank + (r.data.rank === 1 ? 'er' : 'e') + ' au classement'
       : 'Score non enregistré (connexion ?)';
   }
   document.getElementById('bbAgain').addEventListener('click', newBB);
@@ -2498,6 +2499,7 @@
     gShopBtn.title = 'Boutique de skins';
     fbCoinsEl.textContent = wallet.coins + pending;
     document.getElementById('shopCoins').textContent = wallet.coins;
+    if (window.CasinoApp) window.CasinoApp.sync();
   }
   function applyWallet(w) {
     wallet = { ...wallet, ...w };
@@ -2513,6 +2515,21 @@
     }
     return false;
   }
+
+  // portefeuille partagé avec le casino
+  window.Bytes = {
+    get: () => wallet.coins,
+    set: (coins) => applyWallet({ coins }),
+    refresh: refreshWallet,
+    async casino(body) {
+      try {
+        const res = await fetch('/casino', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cid, key, ...body }) });
+        return { status: res.status, data: await res.json().catch(() => ({})) };
+      } catch (err) {
+        return { status: 0, data: {} };
+      }
+    },
+  };
 
   // ----- la partie -----
   const STEP = 1000 / 60;
@@ -2784,7 +2801,7 @@
     btn.disabled = true;
     const r = await fbApi({ action, skin: sk.id });
     if (r.status === 200) { applyWallet(r.data); shopNote(action === 'buy' ? '🎉 ' + sk.name + ' acheté et équipé !' : sk.name + ' équipé.'); }
-    else if (r.status === 402) shopNote('Pas assez de bytes : il te manque ' + r.data.need + ' 💾. Joue à Flappy Bird pour en gagner !');
+    else if (r.status === 402) shopNote('Pas assez de bytes : il te manque ' + r.data.need + ' 💾. Joue pour en gagner !');
     else { await refreshWallet(); shopNote('Oups, ça n’a pas marché. Réessaie dans un instant.'); }
     if (gView === 'shop') renderShop();
   }
@@ -2795,8 +2812,9 @@
     leaveBB();
     leaveFlappy();
     setView('casino');
-    gamesInfo.textContent = 'Tiercé · Roulette · portefeuille virtuel';
+    gamesInfo.textContent = 'Tiercé · Roulette · Poker · mises en bytes 💾';
     if (window.CasinoApp) window.CasinoApp.open();
+    refreshWallet();
   }
   gCasinoBtn.addEventListener('click', showCasino);
   document.getElementById('casinoBackLobby').addEventListener('click', showLobby);
@@ -2996,7 +3014,7 @@
     if (st.phase === 'waiting') msg = 'Il faut au moins 2 personnes : invite quelqu’un à te rejoindre !';
     else if (st.phase === 'reveal') msg = st.reason;
     else if (drawer) msg = '🎨 C’est toi qui dessines ! Les autres doivent deviner.';
-    else if (st.me.found) msg = '✅ Trouvé ! +' + st.me.pts + ' points. Attends la fin de la manche.';
+    else if (st.me.found) msg = '✅ Trouvé ! +' + st.me.pts + ' points et +' + Math.max(1, Math.round(st.me.pts / 10)) + ' 💾. Attends la fin de la manche.';
     else msg = '🤔 Devine le dessin et tape ta réponse !';
     dwStatusEl.textContent = msg;
     // outils, saisie, bandeau
@@ -3526,6 +3544,7 @@
     const { id } = JSON.parse(e.data);
     list.querySelectorAll('.file[data-file="' + String(id).replace(/[^a-f0-9]/g, '') + '"]').forEach((el) => markGone(el, el.dataset.name));
   });
+  es.addEventListener('wallet', (e) => window.Bytes.set(JSON.parse(e.data).coins));
   es.addEventListener('bg', (e) => applyBackground(JSON.parse(e.data)));
   es.addEventListener('video', (e) => applyVideo(JSON.parse(e.data)));
   es.addEventListener('games', (e) => {
@@ -3651,8 +3670,8 @@
   'use strict';
 
   const $ = (id) => document.getElementById(id);
-  const STORE_KEY = 'classeCasino.v1';
-  const INITIAL_BALANCE = 100000; // 100,00 € virtuels, en centimes
+  const STORE_KEY = 'classeCasino.v2';
+  const balance = () => window.Bytes.get(); // le solde appartient au serveur
   const HORSE_CONFIG = [
     { id: 1, name: 'Éclair Royal', odds: 2.4, color: '#f2c14e' },
     { id: 2, name: 'Tempête Bleue', odds: 3.2, color: '#6cb6ff' },
@@ -3665,8 +3684,8 @@
   ];
   const WHEEL = [0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26];
   const REDS = new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
-  const euro = (cents) => (cents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
-  const cents = (value) => Math.round(Number(value) * 100);
+  const euro = (n) => Math.round(n).toLocaleString('fr-FR') + ' 💾';
+  const cents = (value) => Number(value); // mises en bytes entiers
   const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
   const uid = () => 'tx-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9);
   const playerName = () => {
@@ -3676,52 +3695,16 @@
   };
 
   function defaultData() {
-    return {
-      version: 1,
-      balance: INITIAL_BALANCE,
-      capitalAdjusted: true,
-      stats: { rounds: 0, staked: 0, paid: 0, best: 0, wins: 0, losses: 0 },
-      history: [],
-      recentWheel: [],
-      raceNo: 1,
-      bots: [
-        { name: 'Luna', avatar: '🌙', balance: 124500 },
-        { name: 'Rayan', avatar: '🦊', balance: 108200 },
-        { name: 'Nox', avatar: '🐺', balance: 96500 },
-        { name: 'Mila', avatar: '🦋', balance: 88300 },
-        { name: 'Sacha', avatar: '🧢', balance: 76200 },
-        { name: 'Nova', avatar: '✨', balance: 69400 },
-        { name: 'Ilyes', avatar: '🦂', balance: 58100 },
-        { name: 'Pixel', avatar: '👾', balance: 43500 },
-      ],
-    };
+    return { version: 2, stats: { rounds: 0, staked: 0, paid: 0, best: 0, wins: 0, losses: 0 }, history: [], recentWheel: [], raceNo: 1 };
   }
 
   function loadData() {
     try {
-      const raw = localStorage.getItem(STORE_KEY);
-      if (!raw) return defaultData();
-      const parsed = JSON.parse(raw);
-      if (!parsed || parsed.version !== 1 || !Number.isSafeInteger(parsed.balance) || parsed.balance < 0 ||
-          !parsed.stats || !Array.isArray(parsed.history) || !Array.isArray(parsed.bots)) {
-        throw new Error('Données locales invalides');
-      }
+      const parsed = JSON.parse(localStorage.getItem(STORE_KEY));
+      if (!parsed || parsed.version !== 2) return defaultData();
       const base = defaultData();
-      const migrated = {
-        ...base, ...parsed,
-        stats: { ...base.stats, ...parsed.stats },
-        history: parsed.history.slice(0, 100),
-        recentWheel: Array.isArray(parsed.recentWheel) ? parsed.recentWheel.slice(0, 12) : [],
-        bots: parsed.bots.length === 8 ? parsed.bots : base.bots,
-      };
-      // Applique le nouveau capital de départ une seule fois, sans effacer l'historique.
-      if (parsed.capitalAdjusted !== true) {
-        migrated.balance = INITIAL_BALANCE;
-        migrated.capitalAdjusted = true;
-      }
-      return migrated;
+      return { ...base, ...parsed, stats: { ...base.stats, ...parsed.stats }, history: (parsed.history || []).slice(0, 60) };
     } catch (error) {
-      console.warn('[Casino] Sauvegarde illisible, nouvelle sauvegarde initialisée.', error);
       return defaultData();
     }
   }
@@ -3752,39 +3735,27 @@
     data.history = data.history.slice(0, 60);
   }
 
-  // Gestionnaire unique du portefeuille. Tous les montants sont des centimes entiers.
-  const WalletManager = {
-    balance: () => data.balance,
-    debit(amount, label, game, roundId) {
-      if (!Number.isSafeInteger(amount) || amount <= 0 || amount > data.balance) return false;
-      data.balance -= amount;
-      data.stats.staked += amount;
-      addHistory('debit', amount, label, game, roundId);
-      save();
-      return true;
-    },
-    credit(amount, label, game, roundId) {
-      if (!Number.isSafeInteger(amount) || amount <= 0) return false;
-      data.balance += amount;
-      data.stats.paid += amount;
-      if (amount > data.stats.best) data.stats.best = amount;
-      addHistory('credit', amount, label, game, roundId);
-      save();
-      return true;
-    },
-    recharge() {
-      if (data.balance !== 0) return false;
-      data.balance += INITIAL_BALANCE;
-      addHistory('recharge', INITIAL_BALANCE, 'Recharge de démonstration', 'Système', uid());
-      save();
-      return true;
-    },
-    reset() {
-      data = defaultData();
-      rouletteBets = [];
-      save();
-    },
-  };
+  // Le serveur débite, tire au sort et crédite ; ici on note l'historique et on dévoile le gain après l'animation.
+  async function serverPlay(body) {
+    const r = await window.Bytes.casino(body);
+    if (r.status === 200) window.Bytes.set(r.data.coins - r.data.payout);
+    else window.Bytes.refresh();
+    return r;
+  }
+  const errorText = (r) => r.data.error || (r.status === 429 ? 'Trop vite, réessaie.' : 'Connexion impossible.');
+  function noteStake(round, label, game) {
+    data.stats.staked += round.stake;
+    addHistory('debit', round.stake, label, game);
+    save();
+  }
+  function notePayout(round, label, game) {
+    window.Bytes.set(balance() + round.payout);
+    if (!round.payout) return;
+    data.stats.paid += round.payout;
+    data.stats.best = Math.max(data.stats.best, round.payout);
+    addHistory('credit', round.payout, label, game);
+    save();
+  }
 
   function setText(id, value) { const el = $(id); if (el) el.textContent = value; }
   function showFeedback(id, message, error = false) {
@@ -3796,7 +3767,7 @@
 
   function renderStats() {
     const s = data.stats;
-    setText('casinoBalance', euro(data.balance));
+    setText('casinoBalance', euro(balance()));
     setText('casinoStatRounds', String(s.rounds));
     setText('casinoStatStaked', euro(s.staked));
     setText('casinoStatWon', euro(s.paid));
@@ -3805,37 +3776,29 @@
     setText('historyStaked', euro(s.staked));
     setText('historyWon', euro(s.paid));
     setText('historyNet', euro(s.paid - s.staked));
-    setText('rouletteAfterBalance', euro(data.balance - getRouletteTotal()));
-    const recharge = $('casinoRecharge');
-    if (recharge) recharge.disabled = data.balance !== 0;
-    renderRanking();
+    setText('rouletteAfterBalance', euro(balance() - getRouletteTotal()));
     renderHistory();
   }
 
-  function renderRanking() {
+  async function renderRanking() {
     const root = $('casinoRanking');
-    if (!root) return;
-    const entries = [
-      ...data.bots.map((bot) => ({ ...bot, isMe: false })),
-      { name: playerName(), avatar: '👤', balance: data.balance, isMe: true },
-    ].sort((a, b) => b.balance - a.balance || a.name.localeCompare(b.name));
+    if (!root || activeTab !== 'ranking') return;
+    const r = await window.Bytes.casino({ action: 'ranking' });
+    if (r.status !== 200) return;
     root.replaceChildren();
-    entries.forEach((entry, index) => {
+    r.data.ranking.forEach((entry, index) => {
       const row = document.createElement('div');
-      row.className = 'casino-rank-row' + (entry.isMe ? ' me' : '');
+      row.className = 'casino-rank-row' + (entry.me ? ' me' : '');
       const rank = document.createElement('span');
       rank.className = 'casino-rank-no';
       rank.textContent = ['🥇','🥈','🥉'][index] || String(index + 1);
       const name = document.createElement('span');
       name.className = 'casino-rank-name';
-      name.textContent = entry.avatar + ' ' + entry.name;
-      const small = document.createElement('small');
-      small.textContent = entry.isMe ? 'Ton compte · joueur réel local' : 'Bot simulé';
-      name.append(small);
-      const balance = document.createElement('b');
-      balance.className = 'casino-rank-balance';
-      balance.textContent = euro(entry.balance);
-      row.append(rank, name, balance);
+      name.textContent = entry.name + (entry.me ? ' (toi)' : '');
+      const amount = document.createElement('b');
+      amount.className = 'casino-rank-balance';
+      amount.textContent = euro(entry.coins);
+      row.append(rank, name, amount);
       root.append(row);
     });
   }
@@ -3908,24 +3871,6 @@
   }
 
   // -------------------------- TIERCE --------------------------
-  function weightedOrder() {
-    const remaining = HORSE_CONFIG.map((horse) => ({ ...horse }));
-    const result = [];
-    while (remaining.length) {
-      // Cotes courtes = poids supérieur. Tirage pondéré sans remise.
-      const weights = remaining.map((h) => 1 / h.odds);
-      const sum = weights.reduce((a, b) => a + b, 0);
-      let pick = Math.random() * sum;
-      let chosen = 0;
-      for (let i = 0; i < weights.length; i++) {
-        pick -= weights[i];
-        if (pick <= 0) { chosen = i; break; }
-      }
-      result.push(remaining.splice(chosen, 1)[0]);
-    }
-    return result;
-  }
-
   function renderHorseEntries() {
     const runners = $('horseRunners');
     const track = $('horseTrack');
@@ -4018,12 +3963,12 @@
     $('horsePayoutPreview').textContent = valid
       ? 'Retour estimé : ' + euro(horsePotentialPayout(pick, cents(stake), true)) + ' dans l’ordre · ' + euro(horsePotentialPayout(pick, cents(stake), false)) + ' dans le désordre (marge maison 15 %)'
       : 'Choisis trois chevaux distincts et une mise valide.';
-    $('horseStart').disabled = horseLocked || !valid || cents(stake) > data.balance;
-    if (valid && cents(stake) > data.balance) showFeedback('horseBetError', 'Solde insuffisant.', true);
+    $('horseStart').disabled = horseLocked || !valid || cents(stake) > balance();
+    if (valid && cents(stake) > balance()) showFeedback('horseBetError', 'Solde insuffisant.', true);
     else showFeedback('horseBetError', '');
   }
 
-  function startHorseRace() {
+  async function startHorseRace() {
     if (horseLocked) return;
     const pick = getHorsePick();
     const stake = cents($('horseStake').value);
@@ -4031,20 +3976,25 @@
       showFeedback('horseBetError', 'Sélection invalide ou mise incorrecte.', true);
       return;
     }
-    if (stake > data.balance) {
+    if (stake > balance()) {
       showFeedback('horseBetError', 'Solde insuffisant pour cette mise.', true);
-      return;
-    }
-    const roundId = uid();
-    if (!WalletManager.debit(stake, 'Pari Tiercé · ' + euro(stake), 'Tiercé', roundId)) {
-      showFeedback('horseBetError', 'Le débit a été refusé.', true);
       return;
     }
     horseLocked = true;
     $('horseStart').disabled = true;
     $('horseSelections').querySelectorAll('select,input').forEach((el) => { el.disabled = true; });
     $('horseStake').disabled = true;
-    const podium = weightedOrder();
+    const r = await serverPlay({ action: 'horses', pick, stake });
+    if (r.status !== 200) {
+      horseLocked = false;
+      $('horseSelections').querySelectorAll('select,input').forEach((el) => { el.disabled = false; });
+      $('horseStake').disabled = false;
+      updateHorsePreview();
+      showFeedback('horseBetError', errorText(r), true);
+      return;
+    }
+    noteStake(r.data, 'Pari Tiercé', 'Tiercé');
+    const podium = r.data.order.map((id) => HORSE_CONFIG[id - 1]);
     currentHorseOrder = podium;
     $('horseRaceNo').textContent = String(data.raceNo).padStart(3, '0');
     data.raceNo += 1;
@@ -4052,10 +4002,10 @@
     $('horsePodium').hidden = true;
     setText('horseRaceMessage', '🏁 Départ ! Les chevaux sont lancés…');
     renderStats();
-    animateHorseRace(podium, pick, stake, roundId);
+    animateHorseRace(podium, pick, stake, r.data);
   }
 
-  function animateHorseRace(order, pick, stake, roundId) {
+  function animateHorseRace(order, pick, stake, round) {
     if (raceRaf) cancelAnimationFrame(raceRaf);
     const track = $('horseTrack');
     const trackWidth = track.clientWidth;
@@ -4081,27 +4031,25 @@
       } else {
         raceRaf = 0;
         order.forEach((horse) => $('horseRunner' + horse.id).classList.remove('running'));
-        settleHorseRace(order, pick, stake, roundId);
+        settleHorseRace(order, pick, stake, round);
       }
     }
     if (reduced) {
       order.forEach((horse, rank) => { $('horseRunner' + horse.id).style.transform = 'translateX(' + maxX + 'px)'; });
-      raceRaf = requestAnimationFrame(() => settleHorseRace(order, pick, stake, roundId));
+      raceRaf = requestAnimationFrame(() => settleHorseRace(order, pick, stake, round));
     } else {
       raceRaf = requestAnimationFrame(frame);
     }
   }
 
-  function settleHorseRace(order, pick, stake, roundId) {
+  function settleHorseRace(order, pick, stake, round) {
     if (!horseLocked) return;
     const podiumIds = order.slice(0, 3).map((horse) => horse.id);
-    const exact = pick.every((id, i) => id === podiumIds[i]);
-    const unordered = !exact && pick.every((id) => podiumIds.includes(id));
-    const payout = exact ? horsePotentialPayout(pick, stake, true) : unordered ? horsePotentialPayout(pick, stake, false) : 0;
+    const { exact, payout } = round;
     data.stats.rounds += 1;
     if (payout > 0) {
       data.stats.wins += 1;
-      WalletManager.credit(payout, exact ? 'Tiercé dans l’ordre · gain' : 'Tiercé dans le désordre · gain', 'Tiercé', roundId);
+      notePayout(round, exact ? 'Tiercé dans l’ordre · gain' : 'Tiercé dans le désordre · gain', 'Tiercé');
       showFeedback('horseBetError', (exact ? '🎉 Tiercé dans l’ordre ! ' : '👏 Tiercé dans le désordre ! ') + 'Retour total : ' + euro(payout));
       showCasinoOutcome(true, exact ? 'TIERCÉ GAGNÉ !' : 'BIEN JOUÉ !', (exact ? 'Arrivée exacte.' : 'Les trois chevaux sont dans le désordre.') + ' Retour total : ' + euro(payout) + '.');
     } else {
@@ -4165,7 +4113,7 @@
     const value = parts.length > 1 ? Number(parts[1]) : null;
     const stake = cents(selectedChip);
     const total = getRouletteTotal();
-    if (total + stake > data.balance) {
+    if (total + stake > balance()) {
       showFeedback('rouletteFeedback', 'Solde insuffisant : réduis tes mises.', true);
       return;
     }
@@ -4205,7 +4153,7 @@
       });
     }
     setText('rouletteSlipTotal', euro(getRouletteTotal()));
-    setText('rouletteAfterBalance', euro(data.balance - getRouletteTotal()));
+    setText('rouletteAfterBalance', euro(balance() - getRouletteTotal()));
     $('rouletteSpin').disabled = rouletteLocked || !rouletteBets.length;
     $('rouletteUndo').disabled = rouletteLocked || !rouletteBets.length;
     $('rouletteClear').disabled = rouletteLocked || !rouletteBets.length;
@@ -4324,37 +4272,34 @@
     wheelRaf = requestAnimationFrame(frame);
   }
 
-  function spinRoulette() {
+  async function spinRoulette() {
     if (rouletteLocked || !rouletteBets.length) return;
     const total = getRouletteTotal();
-    if (!Number.isSafeInteger(total) || total <= 0 || total > data.balance) {
+    if (!Number.isSafeInteger(total) || total <= 0 || total > balance()) {
       showFeedback('rouletteFeedback', 'Vérifie le montant total de tes mises.', true);
       return;
     }
-    const roundId = uid();
     const snapshot = rouletteBets.map((bet) => ({ ...bet }));
-    // Tous les débits sont validés avant le tirage. Pas de résultat si le portefeuille refuse une mise.
-    let debited = 0;
-    for (const bet of snapshot) {
-      if (!WalletManager.debit(bet.stake, 'Roulette · ' + bet.label, 'Roulette', roundId)) {
-        showFeedback('rouletteFeedback', 'Débit interrompu. Le tour est annulé.', true);
-        return;
-      }
-      debited += bet.stake;
-    }
-    if (debited !== total) return;
     rouletteLocked = true;
+    renderRouletteSlip();
+    const r = await serverPlay({ action: 'roulette', bets: snapshot.map(({ type, value, stake }) => ({ type, value, stake })) });
+    if (r.status !== 200) {
+      rouletteLocked = false;
+      renderRouletteSlip();
+      showFeedback('rouletteFeedback', errorText(r), true);
+      return;
+    }
+    noteStake(r.data, 'Roulette · mises', 'Roulette');
     rouletteBets = [];
     renderRouletteSlip();
-    $('rouletteSpin').disabled = true;
-    const result = WHEEL[Math.floor(Math.random() * WHEEL.length)];
-    lastRouletteResult = result;
+    lastRouletteResult = r.data.result;
     showFeedback('rouletteFeedback', 'La bille tourne…');
     renderStats();
-    animateWheel(result, () => settleRoulette(result, snapshot, roundId));
+    animateWheel(r.data.result, () => settleRoulette(r.data, snapshot));
   }
 
-  function settleRoulette(result, bets, roundId) {
+  function settleRoulette(round, bets) {
+    const result = round.result;
     if (!rouletteLocked) return;
     let totalPayout = 0;
     const winning = [];
@@ -4369,7 +4314,7 @@
     data.stats.rounds += 1;
     const totalStake = bets.reduce((sum, bet) => sum + bet.stake, 0);
     const net = totalPayout - totalStake;
-    if (totalPayout > 0) WalletManager.credit(totalPayout, 'Roulette · gains (' + result + ')', 'Roulette', roundId);
+    notePayout(round, 'Roulette · gains (' + result + ')', 'Roulette');
     if (net > 0) {
       data.stats.wins += 1;
       showFeedback('rouletteFeedback', '🎉 Numéro ' + result + ' : retour ' + euro(totalPayout) + ' · bénéfice net ' + euro(net) + '. ' + winning.join(' · '));
@@ -4416,42 +4361,64 @@
   }
 
   // ----------------------------- POKER -----------------------------
-  let pokerStake = 500;
+  let pokerStake = 5;
   let pokerLocked = false;
   const pokerSuits = ['♠','♥','♦','♣'];
   const pokerRanks = ['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
-  function pokerDeck() { const d=[]; for(let v=2;v<=14;v++) for(let s=0;s<4;s++) d.push({v,s,rank:pokerRanks[v-2],suit:pokerSuits[s]}); for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]];} return d; }
-  function pokerHand(cards) {
-    const vals=cards.map(c=>c.v).sort((a,b)=>b-a), counts={}; vals.forEach(v=>counts[v]=(counts[v]||0)+1);
-    const groups=Object.entries(counts).map(([v,n])=>({v:Number(v),n})).sort((a,b)=>b.n-a.n||b.v-a.v);
-    const flush=cards.every(c=>c.s===cards[0].s);
-    const unique=[...new Set(vals)]; let straight=unique.length===5&&unique[0]-unique[4]===4;
-    if(unique.join(',')==='14,5,4,3,2'){straight=true;unique.splice(0,1,5)}
-    let score=0,label='Carte haute';
-    if(straight&&flush){score=8;label='Quinte flush'}
-    else if(groups[0].n===4){score=7;label='Carré'}
-    else if(groups[0].n===3&&groups[1].n===2){score=6;label='Full'}
-    else if(flush){score=5;label='Couleur'}
-    else if(straight){score=4;label='Quinte'}
-    else if(groups[0].n===3){score=3;label='Brelan'}
-    else if(groups[0].n===2&&groups[1].n===2){score=2;label='Double paire'}
-    else if(groups[0].n===2){score=1;label='Paire'}
-    const tie=groups.flatMap(g=>[g.v,g.n]);
-    return {score,label,tie};
-  }
-  function comparePoker(a,b){if(a.score!==b.score)return a.score>b.score?1:-1;for(let i=0;i<Math.max(a.tie.length,b.tie.length);i++){if((a.tie[i]||0)!==(b.tie[i]||0))return (a.tie[i]||0)>(b.tie[i]||0)?1:-1}return 0}
   function renderPokerCards(id,cards,hidden=false){const root=$(id);root.replaceChildren();(cards||Array.from({length:5},()=>null)).forEach((c,i)=>{const el=document.createElement('div');el.className='playing-card'+(!c?' card-back':'')+(c&&(c.s===1||c.s===2)?' red-suit':'');el.style.animationDelay=(i*.09)+'s';if(!c||hidden){el.textContent='✦'}else{const top=document.createElement('small');top.textContent=c.rank+c.suit;const mid=document.createElement('span');mid.textContent=c.suit;el.append(top,mid)}root.append(el)})}
-  function dealPoker(){if(pokerLocked)return;if(pokerStake>data.balance){showFeedback('pokerFeedback','Solde insuffisant pour cette mise.',true);return}const id=uid();if(!WalletManager.debit(pokerStake,'Poker · mise','Poker',id)){showFeedback('pokerFeedback','Mise refusée.',true);return}pokerLocked=true;$('pokerDeal').disabled=true;$('pokerNew').disabled=true;const deck=pokerDeck(),player=deck.splice(0,5),dealer=deck.splice(0,5);renderPokerCards('pokerPlayerCards',player);renderPokerCards('pokerDealerCards',dealer,true);$('pokerPot').textContent=euro(pokerStake*2);$('pokerMessage').textContent='Les cartes sont distribuées…';$('pokerDealerLine').textContent='Je regarde votre jeu…';$('pokerPlayerStatus').textContent='TA MAIN';$('pokerDealerStatus').textContent='CARTES CACHÉES';setTimeout(()=>{renderPokerCards('pokerDealerCards',dealer);const a=pokerHand(player),b=pokerHand(dealer),cmp=comparePoker(a,b);$('pokerDealerStatus').textContent=b.label.toUpperCase();$('pokerPlayerStatus').textContent=a.label.toUpperCase();data.stats.rounds++;if(cmp>0){const gain=Math.round(pokerStake*1.90);data.stats.wins++;WalletManager.credit(gain,'Poker · victoire ('+a.label+')','Poker',id);$('pokerMessage').textContent='Bravo ! '+a.label+' bat '+b.label+'. Retour total : '+euro(gain)+'.';$('pokerDealerLine').textContent='Bien joué. Cette manche est pour vous.';showFeedback('pokerFeedback','Retour crédité : '+euro(gain));showCasinoOutcome(true,'VICTOIRE AU POKER',a.label+' bat '+b.label+'. Retour total : '+euro(gain)+' (paiement 0,90:1 + mise).');}else if(cmp===0){WalletManager.credit(pokerStake,'Poker · égalité · remboursement','Poker',id);$('pokerMessage').textContent='Égalité : '+a.label+'. Ta mise est remboursée.';$('pokerDealerLine').textContent='Une égalité. On remet ça ?';showFeedback('pokerFeedback','Mise remboursée : '+euro(pokerStake));showCasinoOutcome(null,'ÉGALITÉ', 'Même combinaison. Ta mise de '+euro(pokerStake)+' est remboursée.');}else{data.stats.losses++;$('pokerMessage').textContent='Victor gagne avec '+b.label+'. Ta main : '+a.label+'.';$('pokerDealerLine').textContent='La maison remporte cette manche.';showFeedback('pokerFeedback','Perdu. La main du croupier était supérieure.',true);showCasinoOutcome(false,'VICTOR EMPORTE LA MAIN',b.label+' bat ta '+a.label+'. Mise perdue : '+euro(pokerStake)+'.')}save();renderStats();pokerLocked=false;$('pokerNew').disabled=false;$('pokerDeal').disabled=true;},1050)}
-  function resetPoker(){renderPokerCards('pokerPlayerCards');renderPokerCards('pokerDealerCards');$('pokerPot').textContent='0,00 €';$('pokerMessage').textContent='Victor mélange les cartes. Choisis ta mise pour commencer.';$('pokerDealerLine').textContent='Bonsoir. Faites vos jeux.';$('pokerPlayerStatus').textContent='À LA TABLE';$('pokerDealerStatus').textContent='EN ATTENTE';$('pokerDeal').disabled=false;$('pokerNew').disabled=true;}
-
-  function simulateBots() {
-    data.bots.forEach((bot) => {
-      const change = Math.round((Math.random() * 2 - 0.72) * 650);
-      bot.balance = Math.max(25000, Math.min(300000, bot.balance + change));
-    });
-    save();
-    if (activeTab === 'ranking') renderRanking();
+  async function dealPoker() {
+    if (pokerLocked) return;
+    if (pokerStake > balance()) { showFeedback('pokerFeedback', 'Solde insuffisant pour cette mise.', true); return; }
+    pokerLocked = true;
+    $('pokerDeal').disabled = true;
+    $('pokerNew').disabled = true;
+    const r = await serverPlay({ action: 'poker', stake: pokerStake });
+    if (r.status !== 200) {
+      pokerLocked = false;
+      $('pokerDeal').disabled = false;
+      showFeedback('pokerFeedback', errorText(r), true);
+      return;
+    }
+    const { player, dealer, mine, theirs, cmp, stake, payout } = r.data;
+    noteStake(r.data, 'Poker · mise', 'Poker');
+    renderPokerCards('pokerPlayerCards', player);
+    renderPokerCards('pokerDealerCards', dealer, true);
+    $('pokerPot').textContent = euro(stake * 2);
+    $('pokerMessage').textContent = 'Les cartes sont distribuées…';
+    $('pokerDealerLine').textContent = 'Je regarde votre jeu…';
+    $('pokerPlayerStatus').textContent = 'TA MAIN';
+    $('pokerDealerStatus').textContent = 'CARTES CACHÉES';
+    setTimeout(() => {
+      renderPokerCards('pokerDealerCards', dealer);
+      $('pokerDealerStatus').textContent = theirs.toUpperCase();
+      $('pokerPlayerStatus').textContent = mine.toUpperCase();
+      data.stats.rounds++;
+      notePayout(r.data, cmp > 0 ? 'Poker · victoire (' + mine + ')' : 'Poker · égalité · remboursement', 'Poker');
+      if (cmp > 0) {
+        data.stats.wins++;
+        $('pokerMessage').textContent = 'Bravo ! ' + mine + ' contre ' + theirs + '. Retour total : ' + euro(payout) + '.';
+        $('pokerDealerLine').textContent = 'Bien joué. Cette manche est pour vous.';
+        showFeedback('pokerFeedback', 'Retour crédité : ' + euro(payout));
+        showCasinoOutcome(true, 'VICTOIRE AU POKER', mine + ' contre ' + theirs + '. Retour total : ' + euro(payout) + '.');
+      } else if (cmp === 0) {
+        $('pokerMessage').textContent = 'Égalité : ' + mine + '. Ta mise est remboursée.';
+        $('pokerDealerLine').textContent = 'Une égalité. On remet ça ?';
+        showFeedback('pokerFeedback', 'Mise remboursée : ' + euro(stake));
+        showCasinoOutcome(null, 'ÉGALITÉ', 'Ta mise de ' + euro(stake) + ' est remboursée.');
+      } else {
+        data.stats.losses++;
+        $('pokerMessage').textContent = 'Victor gagne avec ' + theirs + '. Ta main : ' + mine + '.';
+        $('pokerDealerLine').textContent = 'La maison remporte cette manche.';
+        showFeedback('pokerFeedback', 'Perdu. La main du croupier était supérieure.', true);
+        showCasinoOutcome(false, 'VICTOR EMPORTE LA MAIN', theirs + ' contre ' + mine + '. Mise perdue : ' + euro(stake) + '.');
+      }
+      save();
+      renderStats();
+      pokerLocked = false;
+      $('pokerNew').disabled = false;
+    }, 1050);
   }
+  function resetPoker(){renderPokerCards('pokerPlayerCards');renderPokerCards('pokerDealerCards');$('pokerPot').textContent=euro(0);$('pokerMessage').textContent='Victor mélange les cartes. Choisis ta mise pour commencer.';$('pokerDealerLine').textContent='Bonsoir. Faites vos jeux.';$('pokerPlayerStatus').textContent='À LA TABLE';$('pokerDealerStatus').textContent='EN ATTENTE';$('pokerDeal').disabled=false;$('pokerNew').disabled=true;}
 
   function init() {
     if (initialized) return;
@@ -4491,32 +4458,14 @@
     $('pokerDeal').addEventListener('click',dealPoker);
     $('pokerNew').addEventListener('click',resetPoker);
 
-    $('casinoRecharge').addEventListener('click', () => {
-      if (!WalletManager.recharge()) return;
-      renderStats();
-    });
     $('casinoReset').addEventListener('click', () => {
-      if (!window.confirm('Réinitialiser le solde, les statistiques et l’historique du casino ?')) return;
-      if (raceRaf) cancelAnimationFrame(raceRaf);
-      if (wheelRaf) cancelAnimationFrame(wheelRaf);
-      horseLocked = false;
-      rouletteLocked = false;
-      HORSE_CONFIG.forEach((horse) => {
-        const runner = $('horseRunner' + horse.id);
-        if (runner) { runner.style.transform = 'translateX(0)'; runner.classList.remove('running'); }
-      });
-      WalletManager.reset();
-      rouletteBets = [];
-      $('horseSelections').querySelectorAll('select,input').forEach((el) => { el.disabled = false; });
-      $('horseStake').disabled = false;
-      updateHorsePreview();
-      renderRouletteSlip();
+      if (horseLocked || rouletteLocked || pokerLocked || !window.confirm('Effacer l’historique et les statistiques du casino ?')) return;
+      data = defaultData();
+      save();
       renderWheelHistory();
       showRouletteResult('—');
       renderStats();
-      showFeedback('horseBetError', 'Casino réinitialisé.');
     });
-    setInterval(simulateBots, 18000);
     window.addEventListener('storage', (event) => {
       if (event.key === STORE_KEY) {
         data = loadData();
@@ -4529,7 +4478,12 @@
 
   window.CasinoApp = {
     open() { init(); renderStats(); openTab(activeTab); const casinoRoot = document.getElementById('gCasino'); casinoRoot.classList.remove('casino-entering'); void casinoRoot.offsetWidth; casinoRoot.classList.add('casino-entering'); window.setTimeout(() => casinoRoot.classList.remove('casino-entering'), 1250); },
-    getBalance: () => WalletManager.balance(),
+    sync() { // le solde a changé (gain dans un jeu, achat…)
+      if (!initialized) { setText('casinoBalance', euro(balance())); return; }
+      renderStats();
+      renderRouletteSlip();
+      updateHorsePreview();
+    },
     // API de démonstration réservée à l'interface locale.
     getHistory: () => data.history.slice(),
   };

@@ -116,7 +116,7 @@ function publicGame(g) {
     id: g.id, type: g.type, status: g.status, players: g.players.map((p) => ({ name: p.name, cid: p.cid })),
     turn: g.turn, winner: g.winner, reason: g.reason, winCells: g.winCells, board: g.board,
     spectators: countSpectators(g), score: g.pong ? g.pong.score : null,
-    time: g.time, white: g.white, drawOffer: g.drawOffer, chess: g.type === 'echecs' ? publicChess(g) : null, clock: clockView(g),
+    time: g.time, reward: g.reward || null, white: g.white, drawOffer: g.drawOffer, chess: g.type === 'echecs' ? publicChess(g) : null, clock: clockView(g),
   };
 }
 
@@ -645,6 +645,35 @@ function leaderboardView() {
   };
 }
 
+// ---------- Bytes : la monnaie unique (jeux, casino, boutique) ----------
+const WIN_BYTES = { morpion: 5, puissance4: 10, pong: 15, echecs: 25 };
+const DRAW_BYTES = { morpion: 1, puissance4: 3, pong: 3, echecs: 8 };
+const MAX_PAID_PER_PAIR = 10; // parties payées par jour entre les deux mêmes joueurs (anti-triche)
+const paidPairs = new Map();  // "jour|cidA|cidB" -> nombre de parties payées
+
+function pushWallet(cid) { // met à jour le solde affiché sur toutes les pages du joueur
+  const e = stats.get(cid);
+  if (e) for (const [sid, c] of users) if (c === cid) writeSid(sid, 'wallet', { coins: e.coins });
+}
+function addBytes(cid, name, n) {
+  const e = walletOf(statEntry(cid, name));
+  e.coins += n;
+  saveStatsSoon();
+  pushWallet(cid);
+  return e;
+}
+function payGame(g, verified) {
+  const [a, b] = g.players;
+  if (!verified[0] || !verified[1] || a.cid === b.cid) return;
+  if ((g.reason === 'forfait' || g.reason === 'déconnexion') && Date.now() - g.startedAt < 30000) return;
+  const pair = new Date().toISOString().slice(0, 10) + '|' + convKey(a.cid, b.cid);
+  const n = paidPairs.get(pair) || 0;
+  if (n >= MAX_PAID_PER_PAIR) return;
+  paidPairs.set(pair, n + 1);
+  g.reward = g.players.map((p, seat) => (g.winner === 'draw' ? DRAW_BYTES[g.type] : g.winner === seat ? WIN_BYTES[g.type] : 0));
+  g.players.forEach((p, seat) => { if (g.reward[seat]) addBytes(p.cid, p.name, g.reward[seat]); });
+}
+
 // appelé à la fin de chaque partie à deux
 function recordResult(g) {
   if (g.statsDone || g.players.length < 2 || (g.winner !== 0 && g.winner !== 1 && g.winner !== 'draw')) return;
@@ -655,6 +684,7 @@ function recordResult(g) {
   const bump = (seat, kind) => { if (verified[seat]) { const e = statEntry(g.players[seat].cid, g.players[seat].name); e[kind][g.type] = (e[kind][g.type] || 0) + 1; } };
   if (g.winner === 'draw') { bump(0, 'd'); bump(1, 'd'); }
   else { bump(g.winner, 'w'); bump(1 - g.winner, 'l'); }
+  payGame(g, verified);
   saveStatsSoon();
   broadcast('leaderboard', leaderboardView());
 }
@@ -762,10 +792,11 @@ function handleBlockBlast(data) {
       }
     }
     bbRuns.delete(String(data.run));
-    const e = statEntry(cid, id.name);
+    const earned = Math.min(100, Math.floor(state.score / 20)); // 1 byte pour 20 points, 100 maximum par partie
+    const e = addBytes(cid, id.name, earned);
     if (state.score > e.bb) { e.bb = state.score; saveStatsSoon(); broadcast('leaderboard', leaderboardView()); }
     const rank = [...stats.values()].filter((x) => x.bb > e.bb).length + 1;
-    return { code: 200, body: { score: state.score, best: e.bb, rank } };
+    return { code: 200, body: { score: state.score, best: e.bb, rank, earned, coins: e.coins } };
   }
   return { code: 400, body: {} };
 }
@@ -846,6 +877,7 @@ const isSkin = (id) => Object.prototype.hasOwnProperty.call(FLAPPY_SKINS, id);
 function walletOf(e) { // remet d'aplomb la fiche d'un joueur (anciennes fiches sans bytes)
   if (typeof e.fb !== 'number') e.fb = 0;
   if (typeof e.coins !== 'number' || !(e.coins >= 0)) e.coins = 0;
+  if (!e.welcome) { e.coins += 100; e.welcome = true; saveStatsSoon(); } // 100 bytes offerts, une seule fois
   e.owned = Array.isArray(e.owned) ? e.owned.filter(isSkin) : [];
   if (!e.owned.includes('classique')) e.owned.unshift('classique');
   if (typeof e.skin !== 'string' || !e.owned.includes(e.skin)) e.skin = 'classique';
@@ -893,6 +925,7 @@ function handleFlappy(data) {
     e.coins += earned;
     if (state.score > e.fb) { e.fb = state.score; broadcast('leaderboard', leaderboardView()); }
     saveStatsSoon();
+    pushWallet(cid);
     const rank = [...stats.values()].filter((x) => (x.fb || 0) > e.fb).length + 1;
     return { code: 200, body: { score: state.score, best: e.fb, rank, earned, coins: e.coins } };
   }
@@ -917,6 +950,111 @@ function handleFlappy(data) {
     return { code: 200, body: walletView(e) };
   }
   return { code: 400, body: {} };
+}
+
+// ---------- Casino : mises en bytes, tirages faits par le serveur ----------
+const HORSE_ODDS = [2.4, 3.2, 4.5, 5.5, 7, 8.5, 10, 14]; // même ordre que HORSE_CONFIG dans index.html
+const REDS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
+const MAX_STAKE = 1000;
+const isStake = (n) => Number.isInteger(n) && n >= 1 && n <= MAX_STAKE;
+const random = () => crypto.randomInt(0, 1000000000) / 1000000000;
+
+function horseOrder() { // tirage pondéré sans remise : petite cote = favori
+  const remaining = HORSE_ODDS.map((odds, i) => ({ id: i + 1, odds })), order = [];
+  while (remaining.length) {
+    let pick = random() * remaining.reduce((a, h) => a + 1 / h.odds, 0), chosen = 0;
+    for (let i = 0; i < remaining.length; i++) { pick -= 1 / remaining[i].odds; if (pick <= 0) { chosen = i; break; } }
+    order.push(remaining.splice(chosen, 1)[0].id);
+  }
+  return order;
+}
+function podiumProbability(order) {
+  let total = HORSE_ODDS.reduce((a, o) => a + 1 / o, 0), p = 1;
+  for (const id of order) { const w = 1 / HORSE_ODDS[id - 1]; p *= w / total; total -= w; }
+  return p;
+}
+function horsePayout(pick, stake, exact) {
+  const [a, b, c] = pick;
+  const p = exact ? podiumProbability(pick) : [[a, b, c], [a, c, b], [b, a, c], [b, c, a], [c, a, b], [c, b, a]].reduce((s, o) => s + podiumProbability(o), 0);
+  return Math.round((stake * 0.85) / p);
+}
+function rouletteMultiplier(type, value, n) { // mise comprise
+  if (type === 'number') return n === value ? 36 : 0;
+  if (n === 0) return 0;
+  if (type === 'dozen') return Math.ceil(n / 12) === value ? 3 : 0;
+  const won = { red: REDS.has(n), black: !REDS.has(n), even: n % 2 === 0, odd: n % 2 === 1, low: n <= 18, high: n >= 19 }[type];
+  return won ? 2 : 0;
+}
+function pokerDeck() {
+  const ranks = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'], suits = ['♠', '♥', '♦', '♣'], d = [];
+  for (let v = 2; v <= 14; v++) for (let s = 0; s < 4; s++) d.push({ v, s, rank: ranks[v - 2], suit: suits[s] });
+  for (let i = d.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [d[i], d[j]] = [d[j], d[i]]; }
+  return d;
+}
+function pokerHand(cards) {
+  const vals = cards.map((c) => c.v).sort((a, b) => b - a), counts = {};
+  vals.forEach((v) => { counts[v] = (counts[v] || 0) + 1; });
+  const groups = Object.entries(counts).map(([v, n]) => ({ v: Number(v), n })).sort((a, b) => b.n - a.n || b.v - a.v);
+  const flush = cards.every((c) => c.s === cards[0].s);
+  let straight = groups.length === 5 && vals[0] - vals[4] === 4;
+  const wheel = vals.join() === '14,5,4,3,2';
+  const tie = wheel ? [5] : groups.map((g) => g.v);
+  if (wheel) straight = true;
+  const [score, label] = straight && flush ? [8, 'Quinte flush'] : groups[0].n === 4 ? [7, 'Carré'] : groups[0].n === 3 && groups[1].n === 2 ? [6, 'Full']
+    : flush ? [5, 'Couleur'] : straight ? [4, 'Quinte'] : groups[0].n === 3 ? [3, 'Brelan'] : groups[0].n === 2 && groups[1].n === 2 ? [2, 'Double paire']
+      : groups[0].n === 2 ? [1, 'Paire'] : [0, 'Carte haute'];
+  return { score, label, tie };
+}
+function comparePoker(a, b) {
+  if (a.score !== b.score) return a.score > b.score ? 1 : -1;
+  for (let i = 0; i < a.tie.length; i++) if (a.tie[i] !== b.tie[i]) return a.tie[i] > b.tie[i] ? 1 : -1;
+  return 0;
+}
+
+function handleCasino(data) {
+  const cid = String(data.cid || '');
+  const id = identities.get(cid);
+  if (!id || id.key !== String(data.key || '')) return { code: 403, body: { error: 'Identité inconnue, recharge la page.' } };
+  const e = walletOf(statEntry(cid, id.name));
+  const refuse = (error) => ({ code: 400, body: { error } });
+  const play = (stake, payout, extra) => { // débit et gain en une seule fois
+    e.coins += payout - stake;
+    saveStatsSoon();
+    return { code: 200, body: { ...extra, stake, payout, coins: e.coins } };
+  };
+
+  if (data.action === 'ranking') {
+    const ranking = [...stats].map(([c, x]) => ({ me: c === cid, name: x.name, coins: x.coins || 0 })).sort((a, b) => b.coins - a.coins);
+    return { code: 200, body: { ranking: ranking.slice(0, 30), coins: e.coins } };
+  }
+  if (data.action === 'horses') {
+    const pick = data.pick, stake = data.stake;
+    if (!Array.isArray(pick) || pick.length !== 3 || new Set(pick).size !== 3 || !pick.every((n) => Number.isInteger(n) && n >= 1 && n <= 8) || !isStake(stake)) return refuse('Pari invalide.');
+    if (stake > e.coins) return refuse('Pas assez de bytes.');
+    const order = horseOrder(), podium = order.slice(0, 3);
+    const exact = pick.every((n, i) => n === podium[i]);
+    const unordered = !exact && pick.every((n) => podium.includes(n));
+    return play(stake, exact || unordered ? horsePayout(pick, stake, exact) : 0, { order, exact, unordered });
+  }
+  if (data.action === 'roulette') {
+    const bets = data.bets;
+    const valid = (b) => b && isStake(b.stake) && (b.type === 'number' ? Number.isInteger(b.value) && b.value >= 0 && b.value <= 36
+      : b.type === 'dozen' ? [1, 2, 3].includes(b.value) : ['red', 'black', 'even', 'odd', 'low', 'high'].includes(b.type));
+    if (!Array.isArray(bets) || !bets.length || bets.length > 100 || !bets.every(valid)) return refuse('Mises invalides.');
+    const stake = bets.reduce((a, b) => a + b.stake, 0);
+    if (stake > e.coins) return refuse('Pas assez de bytes.');
+    const result = crypto.randomInt(37);
+    return play(stake, bets.reduce((a, b) => a + b.stake * rouletteMultiplier(b.type, b.value, result), 0), { result });
+  }
+  if (data.action === 'poker') {
+    const stake = data.stake;
+    if (!isStake(stake)) return refuse('Mise invalide.');
+    if (stake > e.coins) return refuse('Pas assez de bytes.');
+    const deck = pokerDeck(), player = deck.slice(0, 5), dealer = deck.slice(5, 10);
+    const a = pokerHand(player), b = pokerHand(dealer), cmp = comparePoker(a, b);
+    return play(stake, cmp > 0 ? Math.floor(stake * 1.9) : cmp === 0 ? stake : 0, { player, dealer, mine: a.label, theirs: b.label, cmp });
+  }
+  return refuse('Action inconnue.');
 }
 
 // ---------- Dessin : une salle ouverte à tout le monde (aucune limite de joueurs) ----------
@@ -1048,7 +1186,7 @@ function dwAddScore(cid, pts) {
   if (!p || pts <= 0) return;
   p.score += pts;
   const id = identities.get(cid);
-  if (id) { const e = statEntry(cid, id.name); e.dr = (e.dr || 0) + pts; } // points cumulés au classement « Dessin »
+  if (id) { const e = addBytes(cid, id.name, Math.max(1, Math.round(pts / 10))); e.dr = (e.dr || 0) + pts; } // 1 byte pour 10 points // points cumulés au classement « Dessin »
 }
 
 function dwTick() {
@@ -1549,6 +1687,17 @@ const server = http.createServer((req, res) => {
       const out = handleFlappy(data);
       res.writeHead(out.code, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(out.body || {}));
+    });
+    return;
+  }
+
+  // casino : mises et tirages
+  if (req.method === 'POST' && url === '/casino') {
+    readJson(req, res, (data) => {
+      if (tooFast(req, 'casino' + (data.action === 'ranking' ? 'r' : ''), data.action === 'ranking' ? 100 : 500, data.key)) { res.writeHead(429); return res.end(); }
+      const out = handleCasino(data);
+      res.writeHead(out.code, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(out.body));
     });
     return;
   }
