@@ -323,6 +323,22 @@
   .skin button { width: 100%; padding: 8px 10px; font-size: 14px; }
   .skin button:disabled { cursor: default; }
   .skin .need { min-height: 1.2em; font-size: 12px; color: #ff9b9b; }
+  .skin .mult { padding: 2px 10px; font-size: 12px; font-weight: 800; color: #0e1320; background: #8f9ab8; border-radius: 999px; }
+  .skin .mult.up { background: #ffd54a; }
+  .skin .mult.max { background: linear-gradient(90deg, #ff5d73, #ffc83d, #4cd47a, #4cc9f0); }
+  .fbhud .pill small { margin-left: 4px; font-size: 12px; font-weight: 800; color: #ffd54a; }
+  /* dons de bytes */
+  .giftbox { margin-top: 26px; padding: 16px; background: #161e36; border: 1px solid #2c3a63; border-radius: 16px; }
+  .giftbox h2 { margin: 0 0 6px; }
+  #giftSearch, #giftAmount, #giftTo { width: 100%; padding: 9px 12px; font: inherit; font-size: 14px; color: #fff; background: #1d2640; border: 1px solid #2c3a63; border-radius: 10px; }
+  #giftTo { margin-top: 8px; padding: 4px; }
+  #giftTo option { padding: 6px 8px; border-radius: 6px; }
+  #giftTo option:checked { background: #2f4bff linear-gradient(0deg, #2f4bff, #2f4bff); color: #fff; }
+  .giftrow { display: flex; gap: 8px; margin-top: 8px; }
+  .giftrow #giftAmount { flex: 1; min-width: 0; }
+  .giftrow button { padding: 0 20px; }
+  .giftbox .gnote { margin-top: 10px; }
+  #dmGive { margin-left: auto; padding: 6px 12px; font-size: 13px; }
   #gamesPage .vhead button { white-space: nowrap; }
   @media (max-width: 560px) { /* téléphone : en-tête des jeux sur deux lignes si besoin, libellé boutique raccourci */
     #gamesPage .vhead { flex-wrap: wrap; row-gap: 8px; }
@@ -588,6 +604,33 @@
     .roulette-number { min-height:32px; }
     .casino-history-row { grid-template-columns:70px 1fr auto; gap:6px; }
   }
+  /* Mines */
+  .casino-gamecard.mines-card { background:linear-gradient(130deg,#3a2630,#171e31); }
+  .mines-layout { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(260px,.85fr); gap:13px; align-items:start; }
+  .mines-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-bottom:14px; }
+  .mines-stats .casino-stat { padding:10px 12px; }
+  .mines-stats .casino-stat strong { font-size:clamp(15px,2.4vw,20px); }
+  .mines-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; width:min(100%,440px); margin:0 auto; }
+  #gCasino .mines-cell { aspect-ratio:1; min-width:0; padding:0; border:1px solid #3c4961; border-radius:12px; background:linear-gradient(145deg,#2a3850,#1a2438); color:#fff; font-size:clamp(20px,6vw,32px); line-height:1; box-shadow:inset 0 -4px rgba(0,0,0,.25); transition:transform .12s,border-color .12s; }
+  #gCasino .mines-cell:hover:not(:disabled) { transform:translateY(-2px); border-color:#e4bf79; background:linear-gradient(145deg,#34466a,#202d46); cursor:pointer; }
+  #gCasino .mines-cell:disabled { opacity:1; cursor:default; }
+  #gCasino .mines-grid.idle .mines-cell { opacity:.55; }
+  #gCasino .mines-cell.safe { border-color:#2f8f57; background:radial-gradient(circle at 50% 40%,#1f6b45,#123a2a); animation:minesPop .25s ease-out; }
+  #gCasino .mines-cell.bomb { border-color:#b33140; background:radial-gradient(circle at 50% 40%,#7a2230,#3a1018); }
+  #gCasino .mines-cell.hit { box-shadow:0 0 0 3px #ff5d73,0 0 22px rgba(255,93,115,.6); animation:minesBoom .45s ease-out; }
+  #gCasino .mines-cell.ghost { opacity:.45; }
+  @keyframes minesPop { from { transform:scale(.7); } to { transform:scale(1); } }
+  @keyframes minesBoom { 0% { transform:scale(1); } 30% { transform:scale(1.25) rotate(-6deg); } 100% { transform:scale(1); } }
+  .mines-chips { display:flex; flex-wrap:wrap; gap:6px; margin:9px 0 4px; }
+  #gCasino .mines-chips button { min-width:44px; padding:7px 11px; border:1px solid #3b4964; border-radius:999px; background:#222d43; color:#d5dce7; font-size:12px; font-weight:700; }
+  #gCasino .mines-chips button:hover:not(:disabled) { background:#32425f; border-color:#e4bf79; }
+  .mines-count-row { margin-top:14px; }
+  .mines-count-row input[type=range] { padding:0; accent-color:#e4bf79; }
+  .mines-count-label { min-width:26px; color:#f0d7a4; text-align:right; font-size:16px; }
+  @media (max-width:760px) { .mines-layout { grid-template-columns:1fr; } }
+  @media (prefers-reduced-motion: reduce) {
+    #gCasino .mines-cell { animation:none !important; transition:none; }
+  }
   @media (prefers-reduced-motion: reduce) {
     .horse-runner.running .horse-emoji { animation:none; }
     #gCasino *, #gCasino *::before, #gCasino *::after { scroll-behavior:auto !important; }
@@ -821,6 +864,7 @@
           <button type="button" class="plain" id="dmBackList" aria-label="Retour à la liste">←</button>
           <strong id="dmName"></strong>
           <span id="dmState"></span>
+          <button type="button" class="plain" id="dmGive" title="Donner des bytes à cette personne">🎁 Donner</button>
         </div>
         <div id="dmMsgs" aria-live="polite"></div>
         <form id="dmForm" autocomplete="off">
@@ -882,7 +926,7 @@
         <div class="fbarea">
           <canvas id="fbCanvas" width="1080" height="1680" aria-label="Flappy Bird"></canvas>
           <div class="fbhud">
-            <span class="pill">💾 <b id="fbCoins">0</b></span>
+            <span class="pill">💾 <b id="fbCoins">0</b><small id="fbMult"></small></span>
             <div id="fbMsg" class="bbmsg"></div>
             <span class="pill">🏅 <b id="fbBest">0</b></span>
           </div>
@@ -896,7 +940,7 @@
           </div>
         </div>
       </div>
-      <p class="gnote">Clique, touche l’écran ou appuie sur Espace pour battre des ailes. Chaque tuyau passé = 1 byte 💾 pour la boutique de skins.</p>
+      <p class="gnote">Clique, touche l’écran ou appuie sur Espace pour battre des ailes. Chaque tuyau passé = 1 byte 💾, multiplié par ton skin équipé (jusqu’à ×2,5).</p>
       <div class="gactions">
         <button type="button" class="plain" id="fbShopBtn">🛍️ Skins</button>
         <button type="button" class="plain" id="fbFull" hidden>⛶ Plein écran</button>
@@ -907,6 +951,17 @@
       <div class="shophead"><h2>🛍️ Boutique de skins</h2><span class="coinbadge">💾 <span id="shopCoins">0</span> bytes</span></div>
       <p id="shopNote" class="gnote">Ton oiseau, c’est ta tête. Gagne des bytes 💾 sur tous les jeux et au casino pour débloquer des skins.</p>
       <div id="shopGrid" class="shopgrid"></div>
+      <div class="giftbox">
+        <h2>🎁 Donner des bytes</h2>
+        <p class="gsub">Offre des bytes à n’importe qui. Il est prévenu en message privé, et ça ne peut pas être annulé.</p>
+        <input id="giftSearch" type="search" placeholder="Chercher quelqu’un…" aria-label="Chercher quelqu’un" autocomplete="off">
+        <select id="giftTo" size="6" aria-label="Qui reçoit ?"></select>
+        <div class="giftrow">
+          <input id="giftAmount" type="number" min="1" step="1" value="10" aria-label="Montant en bytes">
+          <button type="button" id="giftSend">Donner 💾</button>
+        </div>
+        <p id="giftNote" class="gnote"></p>
+      </div>
       <p class="gnote">Bytes et skins sont gardés sur le serveur (ils repartent à zéro si le serveur redémarre, comme le classement).</p>
       <div class="gactions">
         <button type="button" id="shopPlay">🐦 Jouer à Flappy Bird</button>
@@ -932,6 +987,7 @@
         <button type="button" class="casino-tab" data-casino-tab="horses">🏇 Tiercé</button>
         <button type="button" class="casino-tab" data-casino-tab="roulette">🎡 Roulette</button>
         <button type="button" class="casino-tab" data-casino-tab="poker">♣ Poker</button>
+        <button type="button" class="casino-tab" data-casino-tab="mines">💣 Mines</button>
         <button type="button" class="casino-tab" data-casino-tab="ranking">🏆 Classement</button>
         <button type="button" class="casino-tab" data-casino-tab="history">📊 Historique</button>
       </div>
@@ -956,6 +1012,11 @@
             <div class="casino-game-art">🎡</div>
             <div class="casino-game-copy"><span>ROULETTE EUROPÉENNE</span><h3>La Roulette</h3><p>37 numéros, paiements européens officiels et avantage maison de 2,7 %.</p></div>
             <button type="button" data-open-casino="roulette">Prendre place <span>→</span></button>
+          </article>
+          <article class="casino-gamecard mines-card">
+            <div class="casino-game-art">💣</div>
+            <div class="casino-game-copy"><span>GRILLE 5 × 5</span><h3>Les Mines</h3><p>Ouvre des diamants, fais grimper le multiplicateur et encaisse avant de tomber sur une bombe.</p></div>
+            <button type="button" data-open-casino="mines">Entrer dans le champ de mines <span>→</span></button>
           </article>
         </div>
         <div class="casino-summary-grid">
@@ -1073,6 +1134,47 @@
             <div class="poker-stakes"><button type="button" data-poker-stake="5" class="selected">5 💾</button><button type="button" data-poker-stake="10">10 💾</button><button type="button" data-poker-stake="25">25 💾</button><button type="button" data-poker-stake="50">50 💾</button><button type="button" data-poker-stake="100">100 💾</button></div>
             <div class="poker-action-row"><button type="button" class="casino-primary" id="pokerDeal">Distribuer les cartes</button><button type="button" class="casino-secondary" id="pokerNew" disabled>Nouvelle main</button></div>
             <p class="casino-feedback" id="pokerFeedback" aria-live="polite">Main gagnante = mise ×1,9. Les cartes sont tirées au hasard.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="casino-view" data-casino-view="mines" hidden>
+        <div class="casino-section-head">
+          <div><span class="casino-eyebrow">GRILLE 5 × 5 · 25 CASES</span><h2>Mines</h2><p>Ouvre des diamants, évite les bombes, encaisse quand tu veux.</p></div>
+          <div class="casino-pill">AVANTAGE MAISON 3 %</div>
+        </div>
+        <div class="mines-layout">
+          <div class="casino-panel mines-board-panel">
+            <div class="mines-stats">
+              <div class="casino-stat"><span>MULTIPLICATEUR</span><strong id="minesStatMult">×1,00</strong></div>
+              <div class="casino-stat"><span>GAIN ACTUEL</span><strong id="minesStatGain">—</strong></div>
+              <div class="casino-stat"><span>DIAMANTS</span><strong id="minesStatLeft">0 / 22</strong></div>
+            </div>
+            <div id="minesGrid" class="mines-grid idle" aria-label="Grille de Mines"></div>
+            <p id="minesNext" class="horse-race-message"></p>
+          </div>
+          <div class="casino-panel mines-control-panel">
+            <div class="casino-panel-head"><div><span class="casino-eyebrow">TA PARTIE</span><h3>Règle ta mise</h3></div><span class="casino-panel-icon">💣</span></div>
+            <div class="horse-stake-row"><label for="minesStake">Mise (💾)</label><input id="minesStake" type="number" min="1" max="1000" step="1" value="10"></div>
+            <div class="mines-chips">
+              <button type="button" data-mines-stake="half">½</button>
+              <button type="button" data-mines-stake="double">×2</button>
+              <button type="button" data-mines-stake="5">5</button>
+              <button type="button" data-mines-stake="25">25</button>
+              <button type="button" data-mines-stake="100">100</button>
+              <button type="button" data-mines-stake="max">Max</button>
+            </div>
+            <div class="horse-stake-row mines-count-row"><label for="minesCount">Mines</label><input id="minesCount" type="range" min="1" max="24" step="1" value="3"><b id="minesCountLabel" class="mines-count-label">3</b></div>
+            <div class="mines-chips">
+              <button type="button" data-mines-count="1">1</button>
+              <button type="button" data-mines-count="3">3</button>
+              <button type="button" data-mines-count="5">5</button>
+              <button type="button" data-mines-count="10">10</button>
+              <button type="button" data-mines-count="24">24</button>
+            </div>
+            <p class="casino-disclaimer">Plus il y a de mines, plus chaque diamant rapporte, mais plus le risque est grand. Une bombe et la mise est perdue.</p>
+            <button type="button" id="minesAction" class="casino-primary" data-mode="start">Commencer la partie</button>
+            <p id="minesFeedback" class="casino-feedback" aria-live="polite"></p>
           </div>
         </div>
       </section>
@@ -2552,7 +2654,9 @@
   }
 
   // ----- bytes (la monnaie) et boutique (le serveur garde les comptes) -----
-  let wallet = { coins: 0, owned: ['classique'], skin: 'classique', best: 0, prices: {} };
+  let wallet = { coins: 0, owned: ['classique'], skin: 'classique', best: 0, prices: {}, mults: {} };
+  const skinMult = (id) => (wallet.mults && wallet.mults[id]) || 1;
+  const fmtMult = (x) => '×' + String(x).replace('.', ',');
   let fb = null;     // partie en cours : { state, run, flaps, started, over, submitted, credited, ... }
   let fbBest = Number(localStorage.getItem('fbBest') || 0);
 
@@ -2571,7 +2675,8 @@
     }
   }
   function updateCoinUI() {
-    const pending = fb && fb.state && !fb.credited ? fb.state.score : 0; // bytes de la partie en cours, pas encore crédités
+    const pending = fb && fb.state && !fb.credited ? Math.round(fb.state.score * skinMult(wallet.skin)) : 0; // bytes de la partie en cours, pas encore crédités
+    document.getElementById('fbMult').textContent = skinMult(wallet.skin) > 1 ? fmtMult(skinMult(wallet.skin)) : '';
     gShopBtn.replaceChildren('💾 ' + wallet.coins + (wallet.coins > 1 ? ' bytes' : ' byte'), mk('span', 'shoptxt', ' · Boutique'));
     gShopBtn.title = 'Boutique de skins';
     fbCoinsEl.textContent = wallet.coins + pending;
@@ -2731,7 +2836,8 @@
     const r = await settleFlappy(f);
     const earned = document.getElementById('fbEarned'), rank = document.getElementById('fbRank');
     if (r && r.status === 200) {
-      earned.textContent = r.data.earned ? '+' + r.data.earned + (r.data.earned > 1 ? ' bytes' : ' byte') + ' 💾 · tu as ' + r.data.coins + ' bytes' : 'Aucun byte cette fois · tu as ' + r.data.coins + ' bytes';
+      const bonus = r.data.mult > 1 ? ' (' + r.data.score + ' ' + fmtMult(r.data.mult) + ')' : '';
+      earned.textContent = r.data.earned ? '+' + r.data.earned + (r.data.earned > 1 ? ' bytes' : ' byte') + ' 💾' + bonus + ' · tu as ' + r.data.coins + ' bytes' : 'Aucun byte cette fois · tu as ' + r.data.coins + ' bytes';
       rank.textContent = 'Ton record : ' + r.data.best + ' · ' + r.data.rank + (r.data.rank === 1 ? 'er' : 'e') + ' au classement';
     } else {
       earned.textContent = 'Score non enregistré (connexion ?)';
@@ -2845,6 +2951,7 @@
     setView('shop');
     renderShop();
     refreshWallet().then(() => { if (gView === 'shop') renderShop(); });
+    loadGiftList();
   }
   function shopNote(text) { document.getElementById('shopNote').textContent = text; }
   function renderShop() {
@@ -2870,7 +2977,9 @@
         if (wallet.coins < price) { btn.disabled = true; need.textContent = 'Il te manque ' + (price - wallet.coins) + ' bytes'; }
         else btn.addEventListener('click', () => shopAct('buy', sk, btn));
       }
-      card.append(cv, mk('strong', '', sk.name), mk('span', 'gsub', sk.desc), need, btn);
+      const m = skinMult(sk.id);
+      const badge = mk('span', 'mult' + (m >= 2.5 ? ' max' : m > 1 ? ' up' : ''), m > 1 ? fmtMult(m) + ' bytes à Flappy' : 'Bytes normaux');
+      card.append(cv, mk('strong', '', sk.name), mk('span', 'gsub', sk.desc), badge, need, btn);
       grid.append(card);
     });
   }
@@ -2885,11 +2994,72 @@
   document.getElementById('shopPlay').addEventListener('click', openFlappy);
   document.getElementById('shopBack').addEventListener('click', showLobby);
   gShopBtn.addEventListener('click', showShop);
+
+  // ----- dons de bytes : le serveur vérifie tout (solde, destinataire) et prévient le destinataire en message privé -----
+  const giftSearch = document.getElementById('giftSearch');
+  const giftTo = document.getElementById('giftTo');
+  const giftAmount = document.getElementById('giftAmount');
+  const giftSend = document.getElementById('giftSend');
+  const giftNote = document.getElementById('giftNote');
+  let giftPlayers = [];
+  async function giveApi(body) {
+    try {
+      const res = await fetch('/give', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cid, key, ...body }) });
+      const text = await res.text();
+      return { status: res.status, data: text ? JSON.parse(text) : null };
+    } catch (err) {
+      return { status: 0, data: null };
+    }
+  }
+  function renderGiftList() {
+    const q = giftSearch.value.trim().toLowerCase(), keep = giftTo.value;
+    giftTo.replaceChildren();
+    giftPlayers.filter((p) => !q || p.name.toLowerCase().includes(q)).forEach((p) => {
+      const o = mk('option', '', (p.online ? '🟢 ' : '⚪ ') + p.name);
+      o.value = p.cid;
+      giftTo.append(o);
+    });
+    if (!giftTo.options.length) { const o = mk('option', '', q ? 'Personne ne correspond.' : 'Personne d’autre pour l’instant.'); o.disabled = true; giftTo.append(o); }
+    else if (keep && [...giftTo.options].some((o) => o.value === keep)) giftTo.value = keep;
+  }
+  async function loadGiftList() {
+    const r = await giveApi({ action: 'list' });
+    if (r.status === 200) { giftPlayers = r.data.players; renderGiftList(); }
+  }
+  async function giveBytes(to, amount) {
+    const r = await giveApi({ action: 'send', to, amount });
+    if (r.status === 200) { window.Bytes.set(r.data.coins); return { ok: true, text: '🎁 ' + amount + ' 💾 donnés à ' + r.data.to + ' !' }; }
+    return { ok: false, text: (r.data && r.data.error) || (r.status === 429 ? 'Trop vite, réessaie dans un instant.' : 'Connexion impossible.') };
+  }
+  giftSearch.addEventListener('input', renderGiftList);
+  giftSend.addEventListener('click', async () => {
+    const to = giftTo.value, amount = Math.floor(Number(giftAmount.value));
+    const who = giftPlayers.find((p) => p.cid === to);
+    if (!who) { giftNote.textContent = 'Choisis d’abord une personne dans la liste.'; return; }
+    if (!(amount >= 1)) { giftNote.textContent = 'Entre un montant d’au moins 1 💾.'; return; }
+    if (amount > wallet.coins) { giftNote.textContent = 'Tu n’as que ' + wallet.coins + ' 💾.'; return; }
+    if (!confirm('Donner ' + amount + ' 💾 à ' + who.name + ' ? Tu ne pourras pas annuler.')) return;
+    giftSend.disabled = true;
+    const r = await giveBytes(to, amount);
+    giftSend.disabled = false;
+    giftNote.textContent = r.text;
+  });
+  document.getElementById('dmGive').addEventListener('click', async () => { // bouton « Donner » d'une conversation privée
+    if (!dmPeer) return;
+    const name = convs.has(dmPeer) ? convs.get(dmPeer).name : 'cette personne';
+    const typed = prompt('Combien de 💾 donner à ' + name + ' ? Tu as ' + wallet.coins + ' 💾. (Irréversible)', '10');
+    if (typed === null) return;
+    const amount = Math.floor(Number(typed));
+    if (!(amount >= 1)) { alert('Montant invalide.'); return; }
+    const r = await giveBytes(dmPeer, amount);
+    if (!r.ok) alert(r.text);
+  });
+
   function showCasino() {
     leaveBB();
     leaveFlappy();
     setView('casino');
-    gamesInfo.textContent = 'Tiercé · Roulette · Poker · mises en bytes 💾';
+    gamesInfo.textContent = 'Tiercé · Roulette · Poker · Mines · mises en bytes 💾';
     if (window.CasinoApp) window.CasinoApp.open();
     refreshWallet();
   }
@@ -4044,6 +4214,7 @@
     });
     if (tab === 'roulette') drawWheel(wheelRotation, -Math.PI / 2);
     if (tab === 'poker') resetPoker();
+    if (tab === 'mines') { renderMines(); loadMines(); }
     if (tab === 'ranking') renderRanking();
     if (tab === 'history') renderHistory();
     renderStats();
@@ -4624,6 +4795,166 @@
   }
   function resetPoker(){renderPokerCards('pokerPlayerCards');renderPokerCards('pokerDealerCards');$('pokerPot').textContent=euro(0);$('pokerMessage').textContent='Victor mélange les cartes. Choisis ta mise pour commencer.';$('pokerDealerLine').textContent='Bonsoir. Faites vos jeux.';$('pokerPlayerStatus').textContent='À LA TABLE';$('pokerDealerStatus').textContent='EN ATTENTE';$('pokerDeal').disabled=false;$('pokerNew').disabled=true;}
 
+  // ----------------------------- MINES -----------------------------
+  // Le serveur cache les bombes : le navigateur ne connaît la position des mines qu'à la fin de la partie.
+  let minesGame = null;   // partie en cours (vue envoyée par le serveur)
+  let minesEnd = null;    // dernière partie terminée : { mines, hit, revealed, outcome }
+  let minesBusy = false;
+  const MINES_CELLS = 25;
+  const minesFmt = (x) => '×' + x.toFixed(2).replace('.', ',');
+  // même formule que le serveur (affichage seulement, c'est le serveur qui fait foi)
+  function minesFirstMult(count, safe) {
+    let m = 0.97;
+    for (let i = 0; i < safe; i++) m *= (MINES_CELLS - i) / (MINES_CELLS - count - i);
+    return Math.floor(m * 100 + 1e-9) / 100;
+  }
+  const minesConfig = () => ({
+    stake: Math.floor(Number($('minesStake').value)),
+    count: Math.floor(Number($('minesCount').value)),
+  });
+
+  function renderMines() {
+    const grid = $('minesGrid');
+    if (!grid) return;
+    const g = minesGame, end = minesEnd;
+    grid.classList.toggle('idle', !g);
+    grid.replaceChildren();
+    const opened = new Set(g ? g.revealed : end ? end.revealed : []);
+    const bombs = new Set(end ? end.mines : []);
+    for (let i = 0; i < MINES_CELLS; i++) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'mines-cell';
+      b.setAttribute('aria-label', 'Case ' + (i + 1));
+      if (opened.has(i)) { b.classList.add('safe'); b.textContent = '💎'; }
+      else if (bombs.has(i)) { b.classList.add('bomb'); if (end.hit === i) b.classList.add('hit'); else b.classList.add('ghost'); b.textContent = '💣'; }
+      else if (end) { b.classList.add('safe', 'ghost'); b.textContent = '💎'; }
+      b.disabled = !g || minesBusy || opened.has(i);
+      b.addEventListener('click', () => revealMines(i));
+      grid.append(b);
+    }
+
+    const cfg = minesConfig();
+    const playing = !!g;
+    $('minesStake').disabled = playing || minesBusy;
+    $('minesCount').disabled = playing || minesBusy;
+    document.querySelectorAll('[data-mines-stake],[data-mines-count]').forEach((el) => { el.disabled = playing || minesBusy; });
+    setText('minesCountLabel', String(playing ? g.count : cfg.count));
+    const count = playing ? g.count : cfg.count;
+    const safeTotal = MINES_CELLS - count;
+    setText('minesStatMult', playing && g.safe ? minesFmt(g.mult) : '×1,00');
+    setText('minesStatGain', playing && g.safe ? euro(g.payout) : '—');
+    setText('minesStatLeft', playing ? g.safe + ' / ' + safeTotal : end ? end.revealed.length + ' / ' + (MINES_CELLS - end.mines.length) : '0 / ' + safeTotal);
+    setText('minesNext', playing ? (g.left > 0 ? 'Prochain diamant : ' + minesFmt(g.next) + ' (' + euro(g.nextPayout) + ')' : '') : 'Premier diamant : ' + minesFmt(minesFirstMult(count, 1)));
+
+    const btn = $('minesAction');
+    if (playing) {
+      btn.textContent = g.safe ? 'Encaisser ' + euro(g.payout) : 'Ouvre une case pour commencer';
+      btn.disabled = minesBusy || !g.safe;
+      btn.dataset.mode = 'cash';
+    } else {
+      btn.textContent = minesBusy ? 'Mélange des mines…' : 'Commencer la partie';
+      btn.disabled = minesBusy || !(cfg.stake >= 1 && cfg.stake <= 1000) || cfg.count < 1 || cfg.count > 24 || cfg.stake > balance();
+      btn.dataset.mode = 'start';
+    }
+  }
+
+  async function loadMines() { // reprend une partie en cours (page rechargée, onglet changé…)
+    const r = await window.Bytes.casino({ action: 'mines_state' });
+    if (r.status === 200 && !minesBusy) {
+      minesGame = r.data.game;
+      if (minesGame) { minesEnd = null; showFeedback('minesFeedback', 'Partie en cours reprise.'); }
+      renderMines();
+    }
+  }
+
+  async function startMines() {
+    if (minesBusy || minesGame) return;
+    const { stake, count } = minesConfig();
+    if (!(stake >= 1 && stake <= 1000)) { showFeedback('minesFeedback', 'Mise entre 1 et 1 000 💾.', true); return; }
+    if (stake > balance()) { showFeedback('minesFeedback', 'Solde insuffisant pour cette mise.', true); return; }
+    minesBusy = true;
+    renderMines();
+    const r = await window.Bytes.casino({ action: 'mines_start', stake, count });
+    minesBusy = false;
+    if (r.status === 200) {
+      minesGame = r.data;
+      minesEnd = null;
+      data.stats.staked += stake;
+      addHistory('debit', stake, 'Mines · mise (' + count + ' mine' + (count > 1 ? 's' : '') + ')', 'Mines');
+      save();
+      showFeedback('minesFeedback', 'C’est parti : trouve les diamants, évite les bombes !');
+      window.Bytes.set(r.data.coins);
+    } else if (r.status === 409 && r.data.game) {
+      minesGame = r.data.game;
+      showFeedback('minesFeedback', 'Une partie était déjà en cours : on la reprend.');
+    } else {
+      showFeedback('minesFeedback', errorText(r), true);
+    }
+    renderMines();
+    renderStats();
+  }
+
+  function finishMines(d, hit) { // d : réponse du serveur à la fin de la partie
+    const stake = d.stake, payout = d.payout || 0, count = d.mines.length;
+    minesEnd = { mines: d.mines, hit, revealed: d.revealed };
+    minesGame = null;
+    data.stats.rounds += 1;
+    if (payout > 0) {
+      data.stats.paid += payout;
+      data.stats.best = Math.max(data.stats.best, payout);
+      addHistory('credit', payout, 'Mines · encaissement (' + d.revealed.length + ' 💎, ' + minesFmt(d.mult) + ')', 'Mines');
+    }
+    if (payout > stake) data.stats.wins += 1; else if (payout < stake) data.stats.losses += 1;
+    save();
+    window.Bytes.set(d.coins);
+    renderMines();
+    renderStats();
+    if (hit >= 0) {
+      showFeedback('minesFeedback', '💥 BOOM ! Tu perds ta mise de ' + euro(stake) + '.', true);
+      return;
+    }
+    const net = payout - stake;
+    const detail = d.revealed.length + ' diamant' + (d.revealed.length > 1 ? 's' : '') + ' · ' + minesFmt(d.mult) + ' · retour ' + euro(payout) + (net > 0 ? ' · bénéfice +' + euro(net) : '');
+    showFeedback('minesFeedback', (d.cleared ? '🏆 Grille complète ! ' : '💰 Encaissé ! ') + detail);
+    showCasinoOutcome(net > 0 ? true : net === 0 ? null : false, d.cleared ? 'GRILLE COMPLÈTE !' : 'ENCAISSÉ !', detail + '.');
+  }
+
+  async function revealMines(cell) {
+    if (minesBusy || !minesGame) return;
+    minesBusy = true;
+    renderMines();
+    const r = await window.Bytes.casino({ action: 'mines_reveal', cell });
+    minesBusy = false;
+    if (r.status !== 200) {
+      if (r.status === 409) { minesGame = null; showFeedback('minesFeedback', r.data.error || 'Aucune partie en cours.', true); window.Bytes.refresh(); }
+      else showFeedback('minesFeedback', errorText(r), true);
+      renderMines();
+      return;
+    }
+    if (r.data.boom) finishMines(r.data, cell);
+    else if (r.data.cashed) finishMines(r.data, -1);
+    else {
+      minesGame = r.data;
+      showFeedback('minesFeedback', '💎 Diamant ! Multiplicateur ' + minesFmt(r.data.mult) + ' — encaisse ou continue.');
+      renderMines();
+    }
+  }
+
+  async function cashoutMines() {
+    if (minesBusy || !minesGame || !minesGame.safe) return;
+    minesBusy = true;
+    renderMines();
+    const r = await window.Bytes.casino({ action: 'mines_cashout' });
+    minesBusy = false;
+    if (r.status === 200) finishMines(r.data, -1);
+    else {
+      if (r.status === 409) { minesGame = null; window.Bytes.refresh(); }
+      showFeedback('minesFeedback', errorText(r), true);
+      renderMines();
+    }
+  }
+
   function init() {
     if (initialized) return;
     initialized = true;
@@ -4662,6 +4993,21 @@
     $('pokerDeal').addEventListener('click',dealPoker);
     $('pokerNew').addEventListener('click',resetPoker);
 
+    document.querySelectorAll('[data-mines-stake]').forEach((button) => button.addEventListener('click', () => {
+      const current = Math.floor(Number($('minesStake').value)) || 0;
+      const v = button.dataset.minesStake;
+      $('minesStake').value = v === 'half' ? Math.max(1, Math.floor(current / 2)) : v === 'double' ? Math.min(1000, Math.max(1, current * 2)) : v === 'max' ? Math.max(1, Math.min(1000, balance())) : v;
+      renderMines();
+    }));
+    document.querySelectorAll('[data-mines-count]').forEach((button) => button.addEventListener('click', () => {
+      $('minesCount').value = button.dataset.minesCount;
+      renderMines();
+    }));
+    $('minesStake').addEventListener('input', renderMines);
+    $('minesCount').addEventListener('input', renderMines);
+    $('minesAction').addEventListener('click', () => (minesGame ? cashoutMines() : startMines()));
+    renderMines();
+
     $('casinoReset').addEventListener('click', () => {
       if (horseLocked || rouletteLocked || pokerLocked || !window.confirm('Effacer l’historique et les statistiques du casino ?')) return;
       data = defaultData();
@@ -4687,6 +5033,7 @@
       renderStats();
       renderRouletteSlip();
       updateHorsePreview();
+      renderMines();
     },
     // API de démonstration réservée à l'interface locale.
     getHistory: () => data.history.slice(),

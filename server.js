@@ -937,6 +937,9 @@ const fbRuns = new Map(); // numéro de partie -> { cid, seed, at }
 // Boutique : le serveur est seul juge des prix et des bytes (la monnaie ; impossible de se donner des skins).
 // Pour changer un prix ou ajouter un skin : modifier cette liste (et la liste SKINS du navigateur dans index.html).
 const FLAPPY_SKINS = { classique: 0, golden: 30, neon: 60, galaxy: 100, livreur: 120, feu: 150, glace: 150, diamant: 300, arcenciel: 500 };
+// Multiplicateur de bytes gagnés à Flappy Bird selon le skin équipé (maximum ×2,5). Pour en changer : modifier cette liste.
+const FLAPPY_MULT = { classique: 1, golden: 1.1, neon: 1.2, galaxy: 1.3, livreur: 1.4, feu: 1.5, glace: 1.5, diamant: 2, arcenciel: 2.5 };
+const flappyMult = (skin) => FLAPPY_MULT[skin] || 1;
 const isSkin = (id) => Object.prototype.hasOwnProperty.call(FLAPPY_SKINS, id);
 
 function walletOf(e) { // remet d'aplomb la fiche d'un joueur (anciennes fiches sans bytes)
@@ -948,7 +951,7 @@ function walletOf(e) { // remet d'aplomb la fiche d'un joueur (anciennes fiches 
   if (typeof e.skin !== 'string' || !e.owned.includes(e.skin)) e.skin = 'classique';
   return e;
 }
-const walletView = (e) => ({ coins: e.coins, owned: e.owned, skin: e.skin, best: e.fb, prices: FLAPPY_SKINS });
+const walletView = (e) => ({ coins: e.coins, owned: e.owned, skin: e.skin, best: e.fb, prices: FLAPPY_SKINS, mults: FLAPPY_MULT });
 
 function handleFlappy(data) {
   const cid = String(data.cid || '');
@@ -986,13 +989,14 @@ function handleFlappy(data) {
     if (ticks * 1000 / 60 > now - info.at + 1500) { fbRuns.delete(String(data.run)); return { code: 400, body: { error: 'Partie invalide.' } }; }
     fbRuns.delete(String(data.run));
     const state = FB.replay(info.seed, flaps, ticks); // le serveur rejoue la partie : un faux score est impossible
-    const earned = state.score;                       // 1 byte par tuyau passé
+    const mult = flappyMult(e.skin);                  // multiplicateur du skin équipé
+    const earned = Math.round(state.score * mult);    // 1 byte par tuyau passé, multiplié par le skin
     e.coins += earned;
     if (state.score > e.fb) { e.fb = state.score; broadcast('leaderboard', leaderboardView()); }
     saveStatsSoon();
     pushWallet(cid);
     const rank = [...stats.values()].filter((x) => (x.fb || 0) > e.fb).length + 1;
-    return { code: 200, body: { score: state.score, best: e.fb, rank, earned, coins: e.coins } };
+    return { code: 200, body: { score: state.score, best: e.fb, rank, earned, mult, coins: e.coins } };
   }
 
   if (data.action === 'buy') {
@@ -1119,7 +1123,132 @@ function handleCasino(data) {
     const a = pokerHand(player), b = pokerHand(dealer), cmp = comparePoker(a, b);
     return play(stake, cmp > 0 ? Math.floor(stake * 1.9) : cmp === 0 ? stake : 0, { player, dealer, mine: a.label, theirs: b.label, cmp });
   }
+  if (typeof data.action === 'string' && data.action.startsWith('mines_')) return handleMines(data, cid, e, refuse);
   return refuse('Action inconnue.');
+}
+
+// ---------- Dons : donner des bytes à n'importe quel joueur connu du serveur ----------
+// Le serveur vérifie tout : identité de l'expéditeur, destinataire existant, solde suffisant. Le destinataire est prévenu en message privé.
+function handleGive(data) {
+  const cid = String(data.cid || '');
+  const id = identities.get(cid);
+  if (!id || id.key !== String(data.key || '')) return { code: 403, body: { error: 'Identité inconnue, recharge la page.' } };
+  const e = walletOf(statEntry(cid, id.name));
+  const fail = (code, error) => ({ code, body: { error } });
+
+  if (data.action === 'list') { // tous les comptes connus (en ligne ou non), sauf moi
+    const here = new Set(users.values());
+    const players = [...identities].filter(([c]) => c !== cid).map(([c, v]) => ({ cid: c, name: v.name, online: here.has(c) }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'fr')).slice(0, 1000);
+    return { code: 200, body: { players, coins: e.coins } };
+  }
+
+  if (data.action === 'send') {
+    const to = String(data.to || ''), amount = data.amount;
+    if (!identities.has(to)) return fail(404, 'Cette personne est introuvable.');
+    if (to === cid) return fail(400, 'Tu ne peux pas te donner des bytes à toi-même.');
+    if (!Number.isInteger(amount) || amount < 1 || amount > 1e9) return fail(400, 'Montant invalide.');
+    if (amount > e.coins) return fail(402, 'Pas assez de bytes.');
+    const target = walletOf(statEntry(to, nameOfCid(to)));
+    e.coins -= amount;
+    target.coins += amount;
+    // trace dans la conversation privée entre les deux personnes
+    const k = convKey(cid, to), conv = dms.get(k) || [];
+    const msg = { id: nextDmId++, from: { cid, name: nameOfCid(cid) }, to: { cid: to, name: nameOfCid(to) }, text: '🎁 ' + nameOfCid(cid) + ' a donné ' + amount + ' 💾 à ' + nameOfCid(to) + ' !', ts: Date.now() };
+    conv.push(msg);
+    if (conv.length > MAX_DM_HISTORY) conv.shift();
+    dms.delete(k);
+    dms.set(k, conv);
+    if (dms.size > MAX_DM_CONVS) dms.delete(dms.keys().next().value);
+    for (const [sid, c] of users) if (c === cid || c === to) writeSid(sid, 'dm', msg);
+    saveStatsSoon();
+    pushWallet(cid);
+    pushWallet(to);
+    return { code: 200, body: { coins: e.coins, to: nameOfCid(to), amount } };
+  }
+  return fail(400, 'Action inconnue.');
+}
+
+// ---------- Mines : grille 5 × 5, le serveur cache les bombes et calcule tout ----------
+// La mise est débitée au départ. Chaque diamant trouvé fait monter le multiplicateur ; on encaisse quand on veut.
+// Multiplicateur après k diamants = 0,97 × Π (25 − i) / (25 − mines − i) : 3 % d'avantage pour la maison.
+const MINES_CELLS = 25;
+const MINES_EDGE = 0.97;
+const minesGames = new Map(); // cid -> { stake, count, mines: [cases], revealed: [cases], at }
+
+function minesFactor(count, safe) {
+  if (safe <= 0) return 1;
+  let m = MINES_EDGE;
+  for (let i = 0; i < safe; i++) m *= (MINES_CELLS - i) / (MINES_CELLS - count - i);
+  return m;
+}
+const round2 = (x) => Math.floor(x * 100 + 1e-9) / 100;
+function minesView(g) { // ce que le joueur a le droit de savoir : jamais la position des bombes
+  const safe = g.revealed.length, left = MINES_CELLS - g.count - safe;
+  const f = minesFactor(g.count, safe), nf = left > 0 ? minesFactor(g.count, safe + 1) : 0;
+  return {
+    stake: g.stake, count: g.count, revealed: g.revealed.slice(), safe, left,
+    mult: round2(f), payout: safe ? Math.floor(g.stake * f) : 0,
+    next: left > 0 ? round2(nf) : 0, nextPayout: left > 0 ? Math.floor(g.stake * nf) : 0,
+  };
+}
+function minesShuffle() {
+  const cells = Array.from({ length: MINES_CELLS }, (_, i) => i);
+  for (let i = cells.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [cells[i], cells[j]] = [cells[j], cells[i]]; }
+  return cells;
+}
+setInterval(() => { // parties abandonnées depuis plus de 3 h : supprimées (la mise est perdue)
+  const now = Date.now();
+  for (const [c, g] of minesGames) if (now - g.at > 3 * 3600 * 1000) minesGames.delete(c);
+}, 10 * 60 * 1000);
+
+function handleMines(data, cid, e, refuse) {
+  const action = data.action;
+  const g = minesGames.get(cid);
+
+  if (action === 'mines_state') return { code: 200, body: { game: g ? minesView(g) : null, coins: e.coins } };
+
+  if (action === 'mines_start') {
+    if (g) return { code: 409, body: { error: 'Une partie est déjà en cours.', game: minesView(g) } };
+    const stake = data.stake, count = data.count;
+    if (!isStake(stake)) return refuse('Mise invalide.');
+    if (!Number.isInteger(count) || count < 1 || count > MINES_CELLS - 1) return refuse('Nombre de mines invalide (1 à 24).');
+    if (stake > e.coins) return refuse('Pas assez de bytes.');
+    e.coins -= stake;
+    const game = { stake, count, mines: minesShuffle().slice(0, count), revealed: [], at: Date.now() };
+    minesGames.set(cid, game);
+    saveStatsSoon();
+    return { code: 200, body: { ...minesView(game), coins: e.coins } };
+  }
+
+  if (!g) return { code: 409, body: { error: 'Aucune partie en cours.' } };
+  g.at = Date.now();
+
+  if (action === 'mines_reveal') {
+    const cell = data.cell;
+    if (!Number.isInteger(cell) || cell < 0 || cell >= MINES_CELLS || g.revealed.includes(cell)) return refuse('Case invalide.');
+    if (g.mines.includes(cell)) { // boum : la mise est perdue
+      minesGames.delete(cid);
+      return { code: 200, body: { boom: true, hit: cell, mines: g.mines, revealed: g.revealed, stake: g.stake, payout: 0, coins: e.coins } };
+    }
+    g.revealed.push(cell);
+    if (g.revealed.length < MINES_CELLS - g.count) return { code: 200, body: { boom: false, ...minesView(g) } };
+    return minesCashout(cid, g, e); // toutes les cases sûres sont ouvertes : encaissement automatique
+  }
+
+  if (action === 'mines_cashout') {
+    if (!g.revealed.length) return refuse('Ouvre au moins une case avant d’encaisser.');
+    return minesCashout(cid, g, e);
+  }
+  return refuse('Action inconnue.');
+}
+
+function minesCashout(cid, g, e) {
+  const view = minesView(g);
+  e.coins += view.payout;
+  minesGames.delete(cid);
+  saveStatsSoon();
+  return { code: 200, body: { boom: false, cashed: true, cleared: view.left === 0, mines: g.mines, revealed: g.revealed, stake: g.stake, count: g.count, mult: view.mult, payout: view.payout, coins: e.coins } };
 }
 
 // ---------- Dessin : une salle ouverte à tout le monde (aucune limite de joueurs) ----------
@@ -1759,10 +1888,24 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // dons de bytes entre joueurs
+  if (req.method === 'POST' && url === '/give') {
+    readJson(req, res, (data) => {
+      const isList = data.action === 'list';
+      if (tooFast(req, isList ? 'givel' : 'give', isList ? 300 : 600, data.key)) { res.writeHead(429); return res.end(); }
+      const out = handleGive(data);
+      res.writeHead(out.code, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(out.body));
+    });
+    return;
+  }
+
   // casino : mises et tirages
   if (req.method === 'POST' && url === '/casino') {
     readJson(req, res, (data) => {
-      if (tooFast(req, 'casino' + (data.action === 'ranking' ? 'r' : ''), data.action === 'ranking' ? 100 : 500, data.key)) { res.writeHead(429); return res.end(); }
+      const fastGame = typeof data.action === 'string' && data.action.startsWith('mines_'); // les clics de Mines s'enchaînent vite
+      const kind = data.action === 'ranking' ? 'casinor' : fastGame ? 'casinom' : 'casino';
+      if (tooFast(req, kind, data.action === 'ranking' ? 100 : fastGame ? 120 : 500, data.key)) { res.writeHead(429); return res.end(); }
       const out = handleCasino(data);
       res.writeHead(out.code, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(out.body));
