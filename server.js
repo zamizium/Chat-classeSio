@@ -1954,8 +1954,8 @@ const server = http.createServer((req, res) => {
         roueBusyUntil = now + ROUE_MS;
         const n = ROUE_NAMES.length;
         const target = ROUE_NAMES.indexOf(ROUE_TARGET);
-        // la roue ralentit d'abord presque à l'opposé de la cible (« elle va tomber sur lui »), puis boost vers la cible
-        const decoy = (target + Math.floor(n / 2) + (Math.random() < 0.5 ? 0 : 1)) % n;
+        // la roue passe d'abord sur quelqu'un de n'importe où ailleurs (jamais trop près de la cible), puis finit sur la cible
+        const decoy = (target + 3 + Math.floor(Math.random() * (n - 5))) % n;
         broadcast('roue', {
           id: nextRoueId++,
           by: String(data.name || 'Anonyme').trim().slice(0, 20) || 'Anonyme',
