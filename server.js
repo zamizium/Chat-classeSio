@@ -35,6 +35,17 @@ let video = null;      // vidéo regardée ensemble : { id, playing, position, a
 let background = null; // fond d'écran commun à tout le monde : null, { type: 'preset', id } ou { type: 'image', value }
 let fileBytes = 0;
 
+// ---------- Roue des gages (truquée, lancée pour tout le monde) ----------
+const ROUE_NAMES = ['Yanis', 'Fabio', 'Riyad', 'Marouane', 'Mouad', 'Kawtar', 'Jessim', 'Adam', 'Auxence', 'Antoine R.', 'Antoine S.', 'Fekri', 'Wassim'];
+const ROUE_TARGET = 'Marouane';        // la roue tombe TOUJOURS sur cette personne (change le nom ici si besoin)
+const ROUE_MS = 13000;                 // durée d'un lancer (on bloque un nouveau lancer pendant ce temps)
+const GAGES_FILE = path.join(__dirname, 'gages.json');
+let gages = ['Parler avec un accent pendant 5 minutes', 'Écrire uniquement en MAJUSCULES pendant 10 minutes', 'Dire un compliment à chaque personne du chat', 'Changer son pseudo pendant 1 heure'];
+try { const g = JSON.parse(fs.readFileSync(GAGES_FILE, 'utf8')); if (Array.isArray(g)) gages = g.map((x) => String(x).slice(0, 80)).slice(0, 50); } catch { /* pas encore de fichier */ }
+let roueBusyUntil = 0;
+let nextRoueId = 1;
+const saveGages = () => fs.writeFile(GAGES_FILE, JSON.stringify(gages), () => {});
+
 // ---------- Messages privés ----------
 // Un message privé n'est JAMAIS diffusé à tout le monde : le serveur l'écrit seulement aux pages
 // de l'expéditeur et du destinataire. L'expéditeur est déduit de la page (sid), pas du corps de la requête.
@@ -1686,6 +1697,7 @@ const server = http.createServer((req, res) => {
     res.write('event: chatname\ndata: ' + JSON.stringify(chatName) + '\n\n');
     res.write('event: bg\ndata: ' + JSON.stringify(background) + '\n\n');
     res.write('event: video\ndata: ' + JSON.stringify(videoSnapshot()) + '\n\n');
+    res.write('event: gages\ndata: ' + JSON.stringify(gages) + '\n\n');
     res.write('event: games\ndata: ' + JSON.stringify(lobbyList()) + '\n\n');
     res.write('event: leaderboard\ndata: ' + JSON.stringify(leaderboardView()) + '\n\n');
     res.write('event: dcount\ndata: ' + JSON.stringify(dwCount()) + '\n\n');
@@ -1927,6 +1939,49 @@ const server = http.createServer((req, res) => {
         res.writeHead(out.code);
         res.end();
       }
+    });
+    return;
+  }
+
+  // roue des gages : lancer (pour tout le monde), ajouter / retirer un gage
+  if (req.method === 'POST' && url === '/roue') {
+    readJson(req, res, (data) => {
+      if (tooFast(req, 'roue', 300)) { res.writeHead(429); return res.end(); }
+      const action = String(data.action || '');
+      if (action === 'spin') {
+        const now = Date.now();
+        if (now < roueBusyUntil) { res.writeHead(409); return res.end(); } // une roue tourne déjà
+        roueBusyUntil = now + ROUE_MS;
+        const n = ROUE_NAMES.length;
+        const target = ROUE_NAMES.indexOf(ROUE_TARGET);
+        // la roue ralentit d'abord presque à l'opposé de la cible (« elle va tomber sur lui »), puis boost vers la cible
+        const decoy = (target + Math.floor(n / 2) + (Math.random() < 0.5 ? 0 : 1)) % n;
+        broadcast('roue', {
+          id: nextRoueId++,
+          by: String(data.name || 'Anonyme').trim().slice(0, 20) || 'Anonyme',
+          names: ROUE_NAMES, target, decoy,
+          turns: 5 + Math.floor(Math.random() * 3),
+          j1: (Math.random() - 0.5) * 0.6, j2: (Math.random() - 0.5) * 0.6,
+          gage: gages.length ? gages[Math.floor(Math.random() * gages.length)] : '',
+        });
+      } else if (action === 'add') {
+        const text = String(data.text || '').trim().slice(0, 80);
+        if (!text || gages.length >= 50 || gages.includes(text)) { res.writeHead(400); return res.end(); }
+        gages.push(text);
+        saveGages();
+        broadcast('gages', gages);
+      } else if (action === 'del') {
+        const i = gages.indexOf(String(data.text || ''));
+        if (i < 0) { res.writeHead(404); return res.end(); }
+        gages.splice(i, 1);
+        saveGages();
+        broadcast('gages', gages);
+      } else {
+        res.writeHead(400);
+        return res.end();
+      }
+      res.writeHead(204);
+      res.end();
     });
     return;
   }

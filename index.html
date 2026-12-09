@@ -793,6 +793,29 @@
   .contact .av .dot { position: absolute; right: -1px; bottom: -1px; border: 2px solid #fff; }
   .contact .av .dot:not(.on) { display: none; }
   #dmForm button { color: var(--on-pop); background: var(--pop); }
+
+  /* ---------- Roue des gages ---------- */
+  #roueOv { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 12px; background: rgba(10, 14, 25, .86); overflow-y: auto; }
+  #roueOv[hidden] { display: none; }
+  .rbox { position: relative; width: min(100%, 460px); margin: auto; padding: 16px; border-radius: 18px; background: var(--panel); color: var(--ink); text-align: center; box-shadow: 0 10px 40px rgba(0, 0, 0, .4); }
+  .rbox h2 { margin: 0 0 4px; font-size: 18px; }
+  #roueClose { position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; border-radius: 50%; }
+  #roueBy { min-height: 18px; margin: 0 0 6px; font-size: 13px; color: var(--muted); }
+  #roueCanvas { display: block; width: min(86vw, 400px); height: auto; aspect-ratio: 1; margin: 0 auto; }
+  #roueTitle { min-height: 40px; margin: 8px 0 2px; font-size: 24px; font-weight: 800; line-height: 1.15; }
+  #roueTitle.again { color: #e63946; animation: roueShake .5s; }
+  #rouePrize { min-height: 22px; margin: 0 0 10px; font-size: 15px; font-weight: 600; }
+  @keyframes roueShake { 0%, 100% { transform: none; } 25% { transform: rotate(-3deg) scale(1.08); } 75% { transform: rotate(3deg) scale(1.08); } }
+  #roueSpin { padding: 10px 22px; font-size: 16px; font-weight: 700; }
+  #roueSpin:disabled { opacity: .5; cursor: default; }
+  .rgages { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); text-align: left; }
+  .rgages h3 { margin: 0 0 6px; font-size: 14px; }
+  #rGageList { list-style: none; margin: 0 0 8px; padding: 0; max-height: 150px; overflow-y: auto; }
+  #rGageList li { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 14px; border-bottom: 1px solid var(--line); }
+  #rGageList li span { flex: 1; word-break: break-word; }
+  #rGageList li button { padding: 2px 8px; font-size: 13px; }
+  .rgform { display: flex; gap: 6px; }
+  .rgform input { flex: 1; min-width: 0; }
 </style>
 </head>
 <body>
@@ -807,6 +830,7 @@
     <button type="button" class="icon pill" id="dmBtn" title="Messages privés" aria-label="Messages privés">💬 Privé<span class="badge" id="dmBadge" hidden></span></button>
     <button type="button" class="icon pill" id="gamesBtn" title="Jeux à deux">🎮 Jeux</button>
     <button type="button" class="icon pill" id="videoBtn" title="Regarder une vidéo ensemble">📺 Vidéo</button>
+    <button type="button" class="icon pill" id="roueBtn" title="Roue des gages" aria-label="Roue des gages">🎡 Roue</button>
     <button type="button" class="icon" id="bgBtn" title="Couleur et arrière-plan" aria-label="Couleur et arrière-plan">🎨</button>
     <button type="button" class="icon" id="clearBtn" title="Vider le chat (pour tout le monde)" aria-label="Vider le chat">🗑️</button>
     </div>
@@ -1269,6 +1293,25 @@
     </div>
   </div>
 
+<div id="roueOv" hidden>
+  <div class="rbox" role="dialog" aria-label="Roue des gages">
+    <button type="button" class="icon" id="roueClose" aria-label="Fermer">✕</button>
+    <h2>🎡 La roue des gages</h2>
+    <p id="roueBy"></p>
+    <canvas id="roueCanvas" width="800" height="800"></canvas>
+    <div id="roueTitle"></div>
+    <div id="rouePrize"></div>
+    <button type="button" id="roueSpin">🎲 Lancer la roue (pour tout le monde)</button>
+    <div class="rgages">
+      <h3>Liste des gages</h3>
+      <ul id="rGageList"></ul>
+      <div class="rgform">
+        <input id="rGageInput" maxlength="80" placeholder="Ajouter un gage…" aria-label="Nouveau gage" autocomplete="off">
+        <button type="button" id="rGageAdd">Ajouter</button>
+      </div>
+    </div>
+  </div>
+</div>
 <script src="/blockblast.js"></script>
 <script src="/flappy.js"></script>
 <script>
@@ -3790,6 +3833,125 @@
     return el;
   }
 
+  // ---------- Roue des gages (truquée : tombe toujours sur la cible choisie par le serveur) ----------
+  const roueOv = document.getElementById('roueOv');
+  const roueCanvas = document.getElementById('roueCanvas');
+  const rctx = roueCanvas.getContext('2d');
+  const roueTitle = document.getElementById('roueTitle');
+  const rouePrize = document.getElementById('rouePrize');
+  const roueSpinBtn = document.getElementById('roueSpin');
+  let roueNames = ['Yanis', 'Fabio', 'Riyad', 'Marouane', 'Mouad', 'Kawtar', 'Jessim', 'Adam', 'Auxence', 'Antoine R.', 'Antoine S.', 'Fekri', 'Wassim'];
+  let roueAngle = 0;
+  let roueRun = 0; // numéro de l'animation en cours (pour en annuler une ancienne)
+
+  function drawRoue(theta) {
+    const W = roueCanvas.width, cx = W / 2, cy = W / 2, R = W / 2 - 40, n = roueNames.length, seg = (Math.PI * 2) / n;
+    rctx.clearRect(0, 0, W, W);
+    rctx.save();
+    rctx.translate(cx, cy);
+    rctx.rotate(theta);
+    for (let i = 0; i < n; i++) {
+      // le segment i est centré sur l'angle i*seg (0 = en haut, sens horaire)
+      const a0 = i * seg - seg / 2 - Math.PI / 2, a1 = a0 + seg;
+      rctx.beginPath(); rctx.moveTo(0, 0); rctx.arc(0, 0, R, a0, a1); rctx.closePath();
+      rctx.fillStyle = 'hsl(' + Math.round((i * 360) / n) + ', 75%, ' + (i % 2 ? '58%' : '52%') + ')';
+      rctx.fill();
+      rctx.lineWidth = 3; rctx.strokeStyle = '#fff'; rctx.stroke();
+      rctx.save();
+      rctx.rotate(i * seg - Math.PI / 2);
+      rctx.textAlign = 'right'; rctx.textBaseline = 'middle';
+      rctx.fillStyle = '#fff'; rctx.font = 'bold 36px "Segoe UI", sans-serif';
+      rctx.shadowColor = 'rgba(0,0,0,.45)'; rctx.shadowBlur = 4;
+      rctx.fillText(roueNames[i], R - 22, 0);
+      rctx.restore();
+    }
+    rctx.restore();
+    rctx.beginPath(); rctx.arc(cx, cy, 34, 0, Math.PI * 2); rctx.fillStyle = '#1b2433'; rctx.fill();
+    rctx.lineWidth = 5; rctx.strokeStyle = '#fff'; rctx.stroke();
+    // flèche en haut
+    rctx.beginPath(); rctx.moveTo(cx - 24, 4); rctx.lineTo(cx + 24, 4); rctx.lineTo(cx, 58); rctx.closePath();
+    rctx.fillStyle = '#e63946'; rctx.fill(); rctx.lineWidth = 4; rctx.strokeStyle = '#fff'; rctx.stroke();
+  }
+
+  const easeOut = (t) => 1 - Math.pow(1 - t, 4);
+  const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+  function startRoue(d) {
+    if (Array.isArray(d.names) && d.names.length) roueNames = d.names;
+    const n = roueNames.length, seg = (Math.PI * 2) / n, TAU = Math.PI * 2;
+    const run = ++roueRun;
+    roueOv.hidden = false;
+    roueSpinBtn.disabled = true;
+    document.getElementById('roueBy').textContent = 'Lancée par ' + d.by;
+    roueTitle.textContent = '🎡 …'; roueTitle.classList.remove('again'); rouePrize.textContent = '';
+    // phase A : ralentit sur la personne « leurre » ; phase B : boost jusqu'à la cible
+    const startA = roueAngle % TAU;
+    const endA = startA + d.turns * TAU + ((((-d.decoy * seg + d.j1 * seg - startA) % TAU) + TAU) % TAU);
+    const boost = ((((-d.target * seg + d.j2 * seg - endA) % TAU) + TAU) % TAU) + TAU; // + un tour complet pour le côté dramatique
+    const endB = endA + boost;
+    const A = 6000, PAUSE = 800, B = 2300;
+    const t0 = performance.now();
+    let shownDecoy = false, shownEnd = false;
+    (function frame(now) {
+      if (run !== roueRun) return;
+      const t = now - t0;
+      if (t < A) roueAngle = startA + (endA - startA) * easeOut(t / A);
+      else if (t < A + PAUSE) {
+        roueAngle = endA;
+        if (!shownDecoy) { shownDecoy = true; roueTitle.textContent = '🎯 ' + roueNames[d.decoy] + ' !'; }
+      } else if (t < A + PAUSE + B) roueAngle = endA + (endB - endA) * easeInOut((t - A - PAUSE) / B);
+      else {
+        roueAngle = endB;
+        if (!shownEnd) {
+          shownEnd = true;
+          roueTitle.textContent = 'Mais nan, c’est encore ' + roueNames[d.target] + ' 😂';
+          roueTitle.classList.add('again');
+          rouePrize.textContent = d.gage ? '🎭 Gage : ' + d.gage : '(aucun gage dans la liste)';
+        }
+        drawRoue(roueAngle);
+        setTimeout(() => { if (run === roueRun) roueSpinBtn.disabled = false; }, 1500);
+        return;
+      }
+      drawRoue(roueAngle);
+      requestAnimationFrame(frame);
+    })(t0);
+  }
+
+  async function roueApi(body) {
+    try {
+      const res = await fetch('/roue', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: pseudo.value, ...body }),
+      });
+      if (res.status === 409) alert('Une roue tourne déjà, attends la fin !');
+      return res.ok;
+    } catch (err) { alert('Connexion perdue.'); return false; }
+  }
+  function renderGages(list) {
+    const ul = document.getElementById('rGageList');
+    ul.textContent = '';
+    if (!list.length) { const li = document.createElement('li'); li.textContent = 'Aucun gage pour le moment.'; ul.append(li); return; }
+    for (const g of list) {
+      const li = document.createElement('li'), sp = document.createElement('span'), b = document.createElement('button');
+      sp.textContent = g; b.type = 'button'; b.textContent = '✕'; b.title = 'Retirer ce gage';
+      b.addEventListener('click', () => roueApi({ action: 'del', text: g }));
+      li.append(sp, b); ul.append(li);
+    }
+  }
+  async function addGage() {
+    const input = document.getElementById('rGageInput'), text = input.value.trim();
+    if (!text) return;
+    if (await roueApi({ action: 'add', text })) input.value = '';
+  }
+  document.getElementById('roueBtn').addEventListener('click', () => { roueOv.hidden = false; drawRoue(roueAngle); });
+  document.getElementById('roueClose').addEventListener('click', () => { roueOv.hidden = true; });
+  roueSpinBtn.addEventListener('click', () => roueApi({ action: 'spin' }));
+  document.getElementById('rGageAdd').addEventListener('click', addGage);
+  document.getElementById('rGageInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addGage(); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !roueOv.hidden) roueOv.hidden = true; });
+  drawRoue(0);
+
   const es = new EventSource('/events?sid=' + sid);
   es.onopen = () => { setStatus(true); hello(true); }; // on se (re)présente au serveur à chaque connexion
   es.addEventListener('open', () => { // connexion rétablie : on se réabonne à sa partie
@@ -3921,6 +4083,8 @@
   });
   es.addEventListener('bg', (e) => applyBackground(JSON.parse(e.data)));
   es.addEventListener('video', (e) => applyVideo(JSON.parse(e.data)));
+  es.addEventListener('gages', (e) => renderGages(JSON.parse(e.data)));
+  es.addEventListener('roue', (e) => startRoue(JSON.parse(e.data)));
   es.addEventListener('games', (e) => {
     lobby = JSON.parse(e.data);
     // point rouge : quelqu'un attend un adversaire
