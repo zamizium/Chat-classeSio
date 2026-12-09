@@ -3883,37 +3883,30 @@
     roueOv.hidden = false;
     roueSpinBtn.disabled = true;
     document.getElementById('roueBy').textContent = 'Lancée par ' + d.by;
-    roueTitle.textContent = '🎡 …'; roueTitle.classList.remove('again'); rouePrize.textContent = '';
-    // phase A : ralentit sur la personne « leurre » ; phase B : boost jusqu'à la cible
+    roueTitle.textContent = '…'; roueTitle.classList.remove('again'); rouePrize.textContent = '';
+    // un seul mouvement continu : la roue ralentit, passe sur la personne « leurre », puis finit sur la cible
     const startA = roueAngle % TAU;
-    const endA = startA + d.turns * TAU + ((((-d.decoy * seg + d.j1 * seg - startA) % TAU) + TAU) % TAU);
-    const boost = ((((-d.target * seg + d.j2 * seg - endA) % TAU) + TAU) % TAU) + TAU; // + un tour complet pour le côté dramatique
-    const endB = endA + boost;
-    const A = 6000, PAUSE = 800, B = 2300;
+    const endDecoy = startA + d.turns * TAU + ((((-d.decoy * seg + d.j1 * seg - startA) % TAU) + TAU) % TAU);
+    const endB = endDecoy + ((((-d.target * seg + d.j2 * seg - endDecoy) % TAU) + TAU) % TAU);
+    const T = 8000;
     const t0 = performance.now();
-    let shownDecoy = false, shownEnd = false;
+    let shownDecoy = false;
     (function frame(now) {
       if (run !== roueRun) return;
       const t = now - t0;
-      if (t < A) roueAngle = startA + (endA - startA) * easeOut(t / A);
-      else if (t < A + PAUSE) {
-        roueAngle = endA;
-        if (!shownDecoy) { shownDecoy = true; roueTitle.textContent = '🎯 ' + roueNames[d.decoy] + ' !'; }
-      } else if (t < A + PAUSE + B) roueAngle = endA + (endB - endA) * easeInOut((t - A - PAUSE) / B);
-      else {
-        roueAngle = endB;
-        if (!shownEnd) {
-          shownEnd = true;
-          roueTitle.textContent = 'Mais nan, c’est encore ' + roueNames[d.target] + ' 😂';
-          roueTitle.classList.add('again');
-          rouePrize.textContent = d.gage ? '🎭 Gage : ' + d.gage : '(aucun gage dans la liste)';
-        }
+      if (t < T) {
+        roueAngle = startA + (endB - startA) * (1 - Math.pow(1 - t / T, 3));
+        if (!shownDecoy && roueAngle >= endDecoy) { shownDecoy = true; roueTitle.textContent = roueNames[d.decoy]; }
         drawRoue(roueAngle);
-        setTimeout(() => { if (run === roueRun) roueSpinBtn.disabled = false; }, 1500);
+        requestAnimationFrame(frame);
         return;
       }
+      roueAngle = endB;
       drawRoue(roueAngle);
-      requestAnimationFrame(frame);
+      roueTitle.textContent = 'C’est encore ' + roueNames[d.target];
+      roueTitle.classList.add('again');
+      rouePrize.textContent = d.gage ? 'Gage : ' + d.gage : '(aucun gage dans la liste)';
+      setTimeout(() => { if (run === roueRun) roueSpinBtn.disabled = false; }, 1500);
     })(t0);
   }
 
