@@ -939,7 +939,7 @@ function handleBlockBlast(data) {
       }
     }
     bbRuns.delete(String(data.run));
-    const earned = Math.min(100, Math.floor(state.score / 20)); // 1 byte pour 20 points, 100 maximum par partie
+    const earned = Math.min(100, Math.floor(state.score / 3)); // 1 byte pour 3 points, 100 maximum par partie
     const e = addBytes(cid, id.name, earned);
     if (state.score > e.bb) { e.bb = state.score; saveStatsSoon(); broadcast('leaderboard', leaderboardView()); }
     const rank = [...stats.values()].filter((x) => x.bb > e.bb).length + 1;
