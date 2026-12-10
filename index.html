@@ -604,6 +604,43 @@
     .roulette-number { min-height:32px; }
     .casino-history-row { grid-template-columns:70px 1fr auto; gap:6px; }
   }
+  /* Pierre-feuille-ciseaux */
+  .pfc { display:grid; gap:14px; justify-items:center; width:min(100%,460px); margin:0 auto; }
+  .pfcpot { padding:8px 16px; border:1px solid rgba(229,189,114,.45); border-radius:999px; color:#f0d7a4; font-size:13px; font-weight:700; text-align:center; }
+  .pfcscore { display:flex; align-items:center; justify-content:center; gap:16px; font-weight:700; }
+  .pfcscore b { font-size:38px; font-variant-numeric:tabular-nums; }
+  .pfcscore span { font-size:14px; }
+  .pfcreveal { display:flex; align-items:center; justify-content:center; gap:26px; min-height:92px; font-size:58px; line-height:1; }
+  .pfcreveal div { text-align:center; opacity:.65; }
+  .pfcreveal div.win { opacity:1; filter:drop-shadow(0 0 12px rgba(125,213,162,.9)); }
+  .pfcreveal small { display:block; margin-top:6px; font-size:11px; font-weight:600; color:#aab3c8; }
+  .pfcpick { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; width:100%; }
+  .pfc .pfcpick button { padding:14px 4px 10px; font-size:42px; line-height:1; color:#fff; background:#1d2640; border:1px solid #2c3a63; border-radius:14px; }
+  .pfc .pfcpick button small { display:block; margin-top:6px; font-size:11px; font-weight:600; color:#aab3c8; }
+  .pfc .pfcpick button:hover:not(:disabled) { background:#2c3a63; }
+  .pfc .pfcpick button:disabled { opacity:.55; cursor:default; }
+  .pfc .pfcpick button.chosen { opacity:1; border-color:#e4bf79; box-shadow:0 0 0 3px rgba(228,191,121,.5); }
+  .pfcinfo { min-height:1.3em; color:#aab3c8; font-size:13px; text-align:center; }
+  .pfcstake { align-self:stretch; display:flex; align-items:center; gap:8px; color:#aab3c8; font-size:13px; }
+  .pfcstake input { flex:1; min-width:0; }
+  /* Blackjack + Roulette russe */
+  .casino-gamecard.bj-card { background:linear-gradient(130deg,#1b3b2f,#171e31); }
+  .casino-gamecard.rr-card { background:linear-gradient(130deg,#3b2222,#171e31); }
+  .bj-actions { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-top:4px; }
+  .bj-actions button { min-height:42px; }
+  @media (max-width:560px) { .bj-actions { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+  .rr-drum { position:relative; width:min(100%,290px); aspect-ratio:1; margin:8px auto 12px; border-radius:50%; border:7px solid #59616f; background:radial-gradient(circle,#2b303a 0,#171a21 70%); box-shadow:inset 0 0 30px rgba(0,0,0,.6),0 10px 26px rgba(0,0,0,.35); }
+  .rr-drum::after { content:''; position:absolute; left:50%; top:50%; width:16%; height:16%; transform:translate(-50%,-50%); border-radius:50%; background:radial-gradient(circle at 35% 30%,#8d95a3,#3a404b); border:2px solid #20242c; }
+  .rr-drum.spin { animation:rrSpin .65s ease-in-out; }
+  @keyframes rrSpin { to { transform:rotate(360deg); } }
+  .rr-chamber { position:absolute; left:40%; top:40%; width:20%; height:20%; display:grid; place-items:center; border-radius:50%; border:2px solid #4a515f; background:radial-gradient(circle at 40% 35%,#242932,#0d0f13); color:#8d95a3; font-size:15px; transform:rotate(var(--a)) translateY(-170%) rotate(calc(-1 * var(--a))); }
+  .rr-drum.idle .rr-chamber { opacity:.6; }
+  .rr-chamber.current { border-color:#e4bf79; box-shadow:0 0 12px rgba(228,191,121,.55); color:#f0d7a4; }
+  .rr-chamber.fired { border-color:#2f8f57; background:radial-gradient(circle at 40% 35%,#1f6b45,#123a2a); color:#bff0d2; }
+  .rr-chamber.bullet { border-color:#b33140; background:radial-gradient(circle at 40% 35%,#9a2a3a,#4a0f1a); }
+  .rr-chamber.hit { box-shadow:0 0 0 3px #ff5d73,0 0 22px rgba(255,93,115,.6); }
+  .rr-chamber.ghost { opacity:.6; }
+  @media (prefers-reduced-motion:reduce) { .rr-drum.spin { animation:none; } }
   /* Mines */
   .casino-gamecard.mines-card { background:linear-gradient(130deg,#3a2630,#171e31); }
   .mines-layout { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(260px,.85fr); gap:13px; align-items:start; }
@@ -1019,6 +1056,8 @@
         <button type="button" class="casino-tab" data-casino-tab="roulette">🎡 Roulette</button>
         <button type="button" class="casino-tab" data-casino-tab="poker">♣ Poker</button>
         <button type="button" class="casino-tab" data-casino-tab="mines">💣 Mines</button>
+        <button type="button" class="casino-tab" data-casino-tab="blackjack">🂡 Blackjack</button>
+        <button type="button" class="casino-tab" data-casino-tab="rr">🔫 Roulette russe</button>
         <button type="button" class="casino-tab" data-casino-tab="ranking">🏆 Classement</button>
         <button type="button" class="casino-tab" data-casino-tab="history">📊 Historique</button>
       </div>
@@ -1049,6 +1088,8 @@
             <div class="casino-game-copy"><span>GRILLE 5 × 5</span><h3>Les Mines</h3><p>Ouvre des diamants, fais grimper le multiplicateur et encaisse avant de tomber sur une bombe.</p></div>
             <button type="button" data-open-casino="mines">Entrer dans le champ de mines <span>→</span></button>
           </article>
+          <article class="casino-gamecard bj-card"><div class="casino-game-art">🂡</div><div class="casino-game-copy"><span>TABLE DE 21 · COMME À GTA</span><h3>Le Blackjack</h3><p>Tire, reste ou double. Blackjack payé 3:2, le croupier reste sur 17.</p></div><button type="button" data-open-casino="blackjack">Rejoindre la table <span>→</span></button></article>
+          <article class="casino-gamecard rr-card"><div class="casino-game-art">🔫</div><div class="casino-game-copy"><span>BARILLET 6 CHAMBRES</span><h3>La Roulette russe</h3><p>Chaque clic à vide fait grimper le multiplicateur. Encaisse avant le BANG.</p></div><button type="button" data-open-casino="rr">Prendre le revolver <span>→</span></button></article>
         </div>
         <div class="casino-summary-grid">
           <div class="casino-stat"><span>PARTIES JOUÉES</span><strong id="casinoStatRounds">0</strong></div>
@@ -1206,6 +1247,73 @@
             <p class="casino-disclaimer">Plus il y a de mines, plus chaque diamant rapporte, mais plus le risque est grand. Une bombe et la mise est perdue.</p>
             <button type="button" id="minesAction" class="casino-primary" data-mode="start">Commencer la partie</button>
             <p id="minesFeedback" class="casino-feedback" aria-live="polite"></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="casino-view" data-casino-view="blackjack" hidden>
+        <div class="casino-section-head"><div><span class="casino-eyebrow">TABLE DE BLACKJACK · 6 JEUX DE CARTES</span><h2>Blackjack</h2><p>Approche-toi de 21 sans le dépasser. Blackjack payé 3:2, le croupier reste sur 17.</p></div><div class="casino-pill">♠ 3:2 ♥</div></div>
+        <div class="poker-room">
+          <div class="poker-dealer-zone">
+            <div class="dealer-character" aria-label="Illustration d’un croupier en costume"><div class="dealer-hair"></div><div class="dealer-head"><div class="dealer-eyes"><i></i><i></i></div><div class="dealer-nose"></div><div class="dealer-smile"></div></div><div class="dealer-neck"></div><div class="dealer-body"><div class="dealer-shirt"></div><div class="dealer-tie"></div><div class="dealer-lapel left"></div><div class="dealer-lapel right"></div></div></div>
+            <div class="dealer-intro"><span class="casino-eyebrow">VOTRE CROUPIER</span><strong>Victor</strong><small id="bjDealerLine">Faites vos jeux.</small></div>
+          </div>
+          <div class="poker-felt">
+            <div class="poker-seat-label">CROUPIER <span id="bjDealerStatus">EN ATTENTE</span></div>
+            <div class="poker-cards" id="bjDealerCards"></div>
+            <div class="poker-pot">MISE <strong id="bjPot">0 💾</strong></div>
+            <div class="poker-cards player-cards" id="bjPlayerCards"></div>
+            <div class="poker-seat-label player-label">TOI <span id="bjPlayerStatus">À LA TABLE</span></div>
+            <div class="poker-message" id="bjMessage" aria-live="polite">Choisis ta mise puis distribue les cartes.</div>
+          </div>
+          <div class="poker-controls casino-panel">
+            <div class="casino-panel-head"><div><span class="casino-eyebrow">TA MISE</span><h3>Fais tes jeux</h3></div><span class="casino-panel-icon">🂡</span></div>
+            <div class="poker-stakes" id="bjStakes"><button type="button" data-bj-stake="5">5 💾</button><button type="button" data-bj-stake="10" class="selected">10 💾</button><button type="button" data-bj-stake="25">25 💾</button><button type="button" data-bj-stake="50">50 💾</button><button type="button" data-bj-stake="100">100 💾</button><button type="button" data-bj-stake="250">250 💾</button></div>
+            <div class="bj-actions">
+              <button type="button" class="casino-primary" id="bjDeal">Distribuer</button>
+              <button type="button" class="casino-secondary" id="bjHit" disabled>Carte</button>
+              <button type="button" class="casino-secondary" id="bjStand" disabled>Rester</button>
+              <button type="button" class="casino-secondary" id="bjDouble" disabled>Doubler</button>
+            </div>
+            <p class="casino-feedback" id="bjFeedback" aria-live="polite">Blackjack = mise ×2,5 · victoire = ×2 · égalité = mise rendue. Doubler : une seule carte de plus, mise doublée.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="casino-view" data-casino-view="rr" hidden>
+        <div class="casino-section-head">
+          <div><span class="casino-eyebrow">BARILLET 6 CHAMBRES · SUSPENSE</span><h2>Roulette russe</h2><p>Appuie sur la détente : chaque clic à vide fait grimper le multiplicateur. Encaisse avant le BANG.</p></div>
+          <div class="casino-pill">AVANTAGE MAISON 3 %</div>
+        </div>
+        <div class="mines-layout">
+          <div class="casino-panel">
+            <div class="mines-stats">
+              <div class="casino-stat"><span>MULTIPLICATEUR</span><strong id="rrStatMult">×1,00</strong></div>
+              <div class="casino-stat"><span>GAIN ACTUEL</span><strong id="rrStatGain">—</strong></div>
+              <div class="casino-stat"><span>CLICS À VIDE</span><strong id="rrStatLeft">0 / 5</strong></div>
+            </div>
+            <div id="rrDrum" class="rr-drum idle" aria-label="Barillet du revolver"></div>
+            <p id="rrNext" class="horse-race-message"></p>
+          </div>
+          <div class="casino-panel">
+            <div class="casino-panel-head"><div><span class="casino-eyebrow">TA PARTIE</span><h3>Charge le barillet</h3></div><span class="casino-panel-icon">🔫</span></div>
+            <div class="horse-stake-row"><label for="rrStake">Mise (💾)</label><input id="rrStake" type="number" min="1" max="1000" step="1" value="10"></div>
+            <div class="mines-chips">
+              <button type="button" data-rr-stake="half">½</button>
+              <button type="button" data-rr-stake="double">×2</button>
+              <button type="button" data-rr-stake="5">5</button>
+              <button type="button" data-rr-stake="25">25</button>
+              <button type="button" data-rr-stake="100">100</button>
+              <button type="button" data-rr-stake="max">Max</button>
+            </div>
+            <div class="horse-stake-row mines-count-row"><label for="rrBullets">Balles</label><input id="rrBullets" type="range" min="1" max="5" step="1" value="1"><b id="rrBulletsLabel" class="mines-count-label">1</b></div>
+            <p class="casino-disclaimer">Plus il y a de balles, plus chaque clic à vide rapporte, mais plus le risque est grand. Un BANG et la mise est perdue. Jeu fictif, avec des bytes 💾 uniquement.</p>
+            <button type="button" id="rrStart" class="casino-primary">Charger le barillet</button>
+            <div class="bj-actions" style="grid-template-columns:1fr 1fr;margin-top:8px">
+              <button type="button" class="casino-secondary" id="rrPull" disabled>Appuyer sur la détente</button>
+              <button type="button" class="casino-secondary" id="rrCash" disabled>Encaisser</button>
+            </div>
+            <p id="rrFeedback" class="casino-feedback" aria-live="polite"></p>
           </div>
         </div>
       </section>
@@ -1831,6 +1939,7 @@
     puissance4: { name: 'Puissance 4', icon: '🔴🟡', rule: 'Aligne 4 jetons, en ligne, colonne ou diagonale. Victoire : 10 💾.' },
     pong: { name: 'Pong', icon: '🏓', rule: 'Premier à 7 points. Souris, doigt ou flèches ↑ ↓. Victoire : 15 💾.' },
     echecs: { name: 'Échecs', icon: '♞♘', rule: 'Règles complètes. Choisis ta pendule. Victoire : 25 💾.' },
+    pfc: { name: 'Pierre-feuille-ciseaux', icon: '✊✋✌️', rule: 'Premier à 2 manches. Chacun mise des 💾, le gagnant empoche le pot (2 × la mise).' },
     blockblast: { name: 'BlockBlast', icon: '🧱', rule: 'Solo : pose les blocs, efface des lignes. 20 points = 1 💾.', solo: true },
     dessin: { name: 'Dessin', icon: '🎨', rule: 'Ouvert à tous, sans limite : un joueur dessine un mot au hasard, les autres devinent et gagnent des 💾.', solo: true, cta: 'Rejoindre' },
     flappy: { name: 'Flappy Bird', icon: '🐦', rule: 'Solo : ton oiseau, c’est ta tête. Gagne des bytes 💾 pour la boutique de skins.', solo: true },
@@ -1873,13 +1982,14 @@
 
   // ----- lobby -----
   let chessTime = null;
+  let pfcStake = null; // champ de mise de la carte « Pierre-feuille-ciseaux »
   let dessinSub = null, dessinBase = ''; // carte « Dessin » du lobby et son texte de base
   Object.entries(GAMES).forEach(([type, info]) => {
     const card = mk('div', 'gcard');
     const btn = mk('button', '', info.cta || (info.solo ? 'Jouer' : 'Créer une table'));
     btn.type = 'button';
     if (info.solo) btn.dataset.solo = '1';
-    btn.addEventListener('click', () => (info.solo ? (type === 'flappy' ? openFlappy() : type === 'dessin' ? openDessin() : openBB()) : createGame(type, type === 'echecs' ? { time: chessTime.value } : {})));
+    btn.addEventListener('click', () => (info.solo ? (type === 'flappy' ? openFlappy() : type === 'dessin' ? openDessin() : openBB()) : createGame(type, type === 'echecs' ? { time: chessTime.value } : type === 'pfc' ? { stake: Math.floor(Number(pfcStake.value)) || 0 } : {})));
     card.append(mk('span', 'gicon', info.icon), mk('strong', '', info.name), mk('span', 'gsub', info.rule));
     if (type === 'dessin') { dessinSub = card.querySelector('.gsub'); dessinBase = info.rule; }
     if (type === 'echecs') {
@@ -1891,6 +2001,16 @@
       chessTime.addEventListener('change', () => localStorage.setItem('chessTime', chessTime.value));
       card.append(chessTime);
     }
+    if (type === 'pfc') { // mise choisie avant de créer la table
+      const row = mk('label', 'pfcstake', 'Mise (💾)');
+      pfcStake = mk('input', 'csel');
+      pfcStake.type = 'number'; pfcStake.min = '1'; pfcStake.max = '1000'; pfcStake.step = '1';
+      pfcStake.value = localStorage.getItem('pfcStake') || '10';
+      pfcStake.setAttribute('aria-label', 'Mise en bytes');
+      pfcStake.addEventListener('change', () => localStorage.setItem('pfcStake', pfcStake.value));
+      row.append(pfcStake);
+      card.append(row);
+    }
     card.append(btn);
     gCards.append(card);
   });
@@ -1901,6 +2021,7 @@
     const mine = lobby.find(isMine);
     gCards.querySelectorAll('button').forEach((b) => { if (!b.dataset.solo) b.disabled = !!mine; });
     if (chessTime) chessTime.disabled = !!mine;
+    if (pfcStake) pfcStake.disabled = !!mine;
     renderTop();
     gNote.textContent = mine ? 'Tu as déjà une partie en cours : reprends-la ou annule-la ci-dessous.' : '';
     gList.replaceChildren();
@@ -1915,7 +2036,7 @@
       const sub = g.status === 'waiting'
         ? g.players[0].name + ' attend un adversaire'
         : g.players[0].name + ' contre ' + g.players[1].name + (g.spectators ? ' · 👁 ' + g.spectators : '');
-      const subTxt = sub + (g.type === 'echecs' ? ' · ⏱ ' + timeLabel(g.time) : '');
+      const subTxt = sub + (g.type === 'echecs' ? ' · ⏱ ' + timeLabel(g.time) : '') + (g.type === 'pfc' ? ' · 💰 mise ' + g.stake + ' 💾' : '');
       txt.append(mk('strong', '', info.name), mk('span', 'gsub', subTxt));
       row.append(mk('span', 'gicon', info.icon), txt);
 
@@ -1929,7 +2050,7 @@
         add('Reprendre', '', () => openGame(g.id));
         if (g.status === 'waiting') add('Annuler', 'plain', () => gameApi({ action: 'leave', id: g.id }));
       } else if (g.status === 'waiting') {
-        add('Jouer contre ' + g.players[0].name, '', () => joinGame(g.id));
+        add('Jouer contre ' + g.players[0].name + (g.type === 'pfc' ? ' (' + g.stake + ' 💾)' : ''), '', () => joinGame(g.id));
       } else {
         add('👁 Regarder', 'plain', () => openGame(g.id));
       }
@@ -1974,12 +2095,14 @@
     const r = await gameApi({ action: 'create', type, ...(extra || {}) });
     if (r.status === 200) enterRoom(r.data);
     else if (r.status === 409 && r.data) openGame(r.data.id);
+    else if (r.data && r.data.error) alert(r.data.error);
     else alert('Impossible de créer la table pour le moment.');
   }
   async function joinGame(id) {
     const r = await gameApi({ action: 'join', id });
     if (r.status === 200) enterRoom(r.data);
     else if (r.status === 409 && r.data) openGame(r.data.id);
+    else if (r.data && r.data.error) alert(r.data.error);
     else alert('Cette table n’est plus disponible.');
   }
   async function openGame(id) {
@@ -2007,15 +2130,21 @@
   }
   gLeave.addEventListener('click', () => leaveRoom(false));
   gAgain.addEventListener('click', async () => {
-    const type = room.game.type, time = room.game.time;
+    const type = room.game.type, time = room.game.time, stake = room.game.stake;
     await leaveRoom(true);
-    createGame(type, { time });
+    createGame(type, { time, stake });
   });
 
   // ----- salle de jeu -----
   function statusText(g) {
     const seat = room.seat;
     if (g.status === 'waiting') return 'En attente d’un adversaire… il peut te rejoindre depuis le lobby.';
+    if (g.type === 'pfc' && g.status === 'finished') {
+      const why = g.reason ? ' (' + g.reason + ')' : '';
+      if (g.refunded) return 'Partie annulée' + why + ' · mise remboursée (' + g.stake + ' 💾)';
+      if (seat >= 0) return g.winner === seat ? '🏆 Tu gagnes le pot : +' + g.stake + ' 💾 net' + why : 'Tu as perdu ' + g.stake + ' 💾…' + why;
+      return '🏆 ' + g.players[g.winner].name + ' empoche ' + g.stake * 2 + ' 💾' + why;
+    }
     if (g.status === 'finished') {
       const why = g.reason ? ' (' + g.reason + ')' : '';
       const gain = seat >= 0 && g.reward && g.reward[seat] ? ' · +' + g.reward[seat] + ' 💾' : '';
@@ -2024,6 +2153,7 @@
       if (seat >= 0) return (g.winner === seat ? '🏆 Tu as gagné !' : 'Tu as perdu…') + why + gain;
       return '🏆 ' + g.players[g.winner].name + ' a gagné' + why;
     }
+    if (g.type === 'pfc') return seat >= 0 ? 'Manche ' + (g.pfc ? g.pfc.round : 1) + ' · premier à 2 victoires' : 'Tu regardes la partie';
     if (g.type === 'pong') return seat >= 0 ? 'Bouge ta raquette : souris, doigt ou flèches ↑ ↓' : 'Tu regardes la partie';
     const turnMsg = seat >= 0
       ? (g.turn === seat ? '🟢 À toi de jouer' : 'Tour de ' + g.players[g.turn].name + '…')
@@ -2196,12 +2326,75 @@
     if (g.type === 'morpion') buildMorpion(g);
     else if (g.type === 'puissance4') buildP4(g);
     else if (g.type === 'echecs') buildChess(g);
+    else if (g.type === 'pfc') buildPfc(g);
     else {
       if (gBoard.firstChild !== pongCanvas) gBoard.replaceChildren(pongCanvas);
       if (g.status === 'playing' && !pong) myY = lastSentY = PH / 2;
       ensurePongLoop();
     }
   }
+
+  // ----- Pierre-feuille-ciseaux : choix secrets, révélés quand les deux ont joué -----
+  const PFC_ICON = ['✊', '✋', '✌️'], PFC_NAME = ['Pierre', 'Feuille', 'Ciseaux'];
+  let pfcMine = null; // mon choix local pour la manche en cours : { id, round, pick }
+  function buildPfc(g) {
+    const s = g.pfc, seat = room.seat;
+    const wrap = mk('div', 'pfc');
+    wrap.append(mk('div', 'pfcpot', '💰 Pot : ' + (g.status === 'waiting' ? g.stake : g.stake * 2) + ' 💾 · mise ' + g.stake + ' 💾 chacun'));
+    if (s) {
+      const sc = mk('div', 'pfcscore');
+      sc.append(mk('span', '', g.players[0].name), mk('b', '', String(s.score[0])), mk('span', '', '—'), mk('b', '', String(s.score[1])), mk('span', '', g.players[1].name));
+      wrap.append(sc);
+      const rev = mk('div', 'pfcreveal');
+      if (s.last) {
+        [0, 1].forEach((i) => {
+          const box = mk('div', s.last.winner === i ? 'win' : '');
+          box.append(mk('span', '', PFC_ICON[s.last.picks[i]]), mk('small', '', PFC_NAME[s.last.picks[i]]));
+          rev.append(box);
+        });
+        const verdict = s.last.winner === 'draw' ? 'Manche nulle : on rejoue !' : g.players[s.last.winner].name + ' gagne la manche ' + s.last.round;
+        wrap.append(rev, mk('div', 'pfcinfo', verdict));
+      } else wrap.append(rev);
+      if (g.status === 'playing') {
+        if (seat >= 0) {
+          const mine = pfcMine && pfcMine.id === g.id && pfcMine.round === s.round ? pfcMine.pick : -1;
+          const locked = s.picked[seat];
+          const row = mk('div', 'pfcpick');
+          PFC_ICON.forEach((ic, i) => {
+            const b = mk('button', mine === i ? 'chosen' : '');
+            b.type = 'button';
+            b.append(document.createTextNode(ic), mk('small', '', PFC_NAME[i]));
+            b.disabled = locked;
+            b.addEventListener('click', () => {
+              pfcMine = { id: g.id, round: s.round, pick: i };
+              postGame({ action: 'move', id: g.id, pick: i });
+              buildPfc(room.game);
+            });
+            row.append(b);
+          });
+          wrap.append(row);
+          const other = g.players[1 - seat].name;
+          wrap.append(mk('div', 'pfcinfo', locked ? 'Choix verrouillé. En attente de ' + other + '…' : s.picked[1 - seat] ? other + ' a déjà choisi, à toi !' : 'Fais ton choix.'));
+        } else {
+          wrap.append(mk('div', 'pfcinfo', g.players.map((p, i) => p.name + (s.picked[i] ? ' ✓ a choisi' : ' réfléchit…')).join(' · ')));
+        }
+        const timer = mk('div', 'pfcinfo');
+        timer.id = 'pfcTimer';
+        wrap.append(timer);
+      }
+    } else if (g.status === 'waiting') {
+      wrap.append(mk('div', 'pfcinfo', 'Ta mise de ' + g.stake + ' 💾 est bloquée. Elle te sera rendue si la table est annulée.'));
+    }
+    gBoard.replaceChildren(wrap);
+    tickPfc();
+  }
+  function tickPfc() { // compte à rebours local entre deux messages du serveur
+    const el = document.getElementById('pfcTimer');
+    if (!el || !room || !room.game || room.game.type !== 'pfc' || !room.game.pfc || room.game.status !== 'playing') return;
+    const left = Math.max(0, room.game.pfc.left - (performance.now() - room.game.at));
+    el.textContent = '⏱ ' + Math.ceil(left / 1000) + ' s pour choisir';
+  }
+  setInterval(tickPfc, 250);
 
   // ----- Échecs : plateau, pendule, promotion (les coups légaux viennent du serveur) -----
   const GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
@@ -2322,7 +2515,7 @@
   const gRankBtn = document.getElementById('gRankBtn');
   const rankTabs = document.getElementById('rankTabs');
   const rankList = document.getElementById('rankList');
-  const RANK_TABS = [['all', 'Toutes les victoires'], ['morpion', 'Morpion'], ['puissance4', 'Puissance 4'], ['pong', 'Pong'], ['echecs', 'Échecs'], ['bb', 'BlockBlast'], ['fb', 'Flappy Bird'], ['dr', 'Dessin']];
+  const RANK_TABS = [['all', 'Toutes les victoires'], ['morpion', 'Morpion'], ['puissance4', 'Puissance 4'], ['pong', 'Pong'], ['echecs', 'Échecs'], ['pfc', 'Pierre-feuille-ciseaux'], ['bb', 'BlockBlast'], ['fb', 'Flappy Bird'], ['dr', 'Dessin']];
   let rankTab = 'all';
   const sumOf = (o) => Object.values(o || {}).reduce((a, b) => a + b, 0);
   const winsIn = (p, tab) => (tab === 'all' ? sumOf(p.w) : (p.w[tab] || 0));
@@ -4405,6 +4598,8 @@
     if (tab === 'roulette') drawWheel(wheelRotation, -Math.PI / 2);
     if (tab === 'poker') resetPoker();
     if (tab === 'mines') { renderMines(); loadMines(); }
+    if (tab === 'blackjack') { renderBj(); loadBj(); }
+    if (tab === 'rr') { renderRr(); loadRr(); }
     if (tab === 'ranking') renderRanking();
     if (tab === 'history') renderHistory();
     renderStats();
@@ -5145,6 +5340,287 @@
     }
   }
 
+  /* ===== Blackjack (serveur = seul juge : cartes, croupier, gains) ===== */
+  let bjGame = null;     // main en cours (vue envoyée par le serveur)
+  let bjEnd = null;      // dernière main terminée
+  let bjBusy = false;
+  let bjStake = 10;
+  let bjCardsKey = '';
+  const BJ_TEXT = { blackjack: '🂡 BLACKJACK ! Payé 3:2.', win: 'Tu bats le croupier !', push: 'Égalité : mise remboursée.', lose: 'Le croupier gagne.', bust: 'Tu dépasses 21 : perdu.' };
+
+  function renderBj() {
+    if (!$('bjDeal')) return;
+    const g = bjGame, end = bjEnd;
+    const playerCards = g ? g.player : end ? end.player : [null, null];
+    const dealerCards = g ? g.dealer : end ? end.dealer : [null, null];
+    const key = (g ? 'g' : end ? 'e' : 'i') + JSON.stringify([playerCards, dealerCards]);
+    if (key !== bjCardsKey) { // on ne redistribue l'animation que si les cartes ont changé
+      bjCardsKey = key;
+      renderPokerCards('bjPlayerCards', playerCards);
+      renderPokerCards('bjDealerCards', dealerCards);
+    }
+    if (g) {
+      setText('bjPlayerStatus', g.ptotal + (g.psoft ? ' (souple)' : ''));
+      setText('bjDealerStatus', 'CARTE CACHÉE');
+      setText('bjPot', euro(g.stake));
+    } else if (end) {
+      setText('bjPlayerStatus', String(end.ptotal));
+      setText('bjDealerStatus', String(end.dtotal));
+      setText('bjPot', euro(end.stake));
+    } else {
+      setText('bjPlayerStatus', 'À LA TABLE');
+      setText('bjDealerStatus', 'EN ATTENTE');
+      setText('bjPot', euro(0));
+    }
+    const playing = !!g;
+    $('bjDeal').disabled = playing || bjBusy || bjStake > balance();
+    $('bjHit').disabled = !playing || bjBusy;
+    $('bjStand').disabled = !playing || bjBusy;
+    $('bjDouble').disabled = !playing || bjBusy || !g.canDouble;
+    document.querySelectorAll('[data-bj-stake]').forEach((b) => {
+      b.disabled = playing || bjBusy;
+      b.classList.toggle('selected', Number(b.dataset.bjStake) === bjStake);
+    });
+  }
+
+  async function loadBj() { // reprend une main en cours (page rechargée…)
+    const r = await window.Bytes.casino({ action: 'bj_state' });
+    if (r.status === 200 && !bjBusy) {
+      bjGame = r.data.game;
+      if (bjGame) { bjEnd = null; setText('bjMessage', 'Main reprise : carte ou rester ?'); }
+      renderBj();
+    }
+  }
+
+  function finishBj(d) {
+    const stake = d.stake, payout = d.payout || 0;
+    bjEnd = { player: d.player, dealer: d.dealer, ptotal: d.ptotal, dtotal: d.dtotal, stake };
+    bjGame = null;
+    data.stats.rounds += 1;
+    if (d.doubled) { // la 2e moitié de la mise a été débitée en doublant
+      data.stats.staked += stake / 2;
+      addHistory('debit', stake / 2, 'Blackjack · mise doublée', 'Blackjack');
+    }
+    if (payout > 0) {
+      data.stats.paid += payout;
+      data.stats.best = Math.max(data.stats.best, payout);
+      addHistory('credit', payout, 'Blackjack · ' + (d.outcome === 'blackjack' ? 'blackjack' : d.outcome === 'push' ? 'égalité' : 'victoire'), 'Blackjack');
+    }
+    if (payout > stake) data.stats.wins += 1; else if (payout < stake) data.stats.losses += 1;
+    save();
+    window.Bytes.set(d.coins);
+    const net = payout - stake;
+    const detail = 'Toi ' + d.ptotal + ' · Croupier ' + d.dtotal + (net > 0 ? ' · bénéfice +' + euro(net) : net === 0 ? ' · mise rendue' : ' · −' + euro(stake));
+    setText('bjMessage', BJ_TEXT[d.outcome] + ' ' + detail);
+    setText('bjDealerLine', net > 0 ? 'Bien joué.' : net === 0 ? 'Égalité.' : 'La maison gagne.');
+    showFeedback('bjFeedback', detail, net < 0);
+    renderBj();
+    renderStats();
+    showCasinoOutcome(net > 0 ? true : net === 0 ? null : false, d.outcome === 'blackjack' ? 'BLACKJACK !' : net > 0 ? 'GAGNÉ !' : net === 0 ? 'ÉGALITÉ' : d.outcome === 'bust' ? 'BUST !' : 'PERDU', detail + '.');
+  }
+
+  async function startBj() {
+    if (bjBusy || bjGame) return;
+    if (!(bjStake >= 1 && bjStake <= 1000)) { showFeedback('bjFeedback', 'Mise entre 1 et 1 000 💾.', true); return; }
+    if (bjStake > balance()) { showFeedback('bjFeedback', 'Solde insuffisant pour cette mise.', true); return; }
+    const stake = bjStake;
+    bjBusy = true; bjEnd = null;
+    renderBj();
+    const r = await window.Bytes.casino({ action: 'bj_start', stake });
+    bjBusy = false;
+    if (r.status === 200) {
+      data.stats.staked += stake;
+      addHistory('debit', stake, 'Blackjack · mise', 'Blackjack');
+      save();
+      if (r.data.done) finishBj(r.data);
+      else {
+        bjGame = r.data;
+        window.Bytes.set(r.data.coins);
+        setText('bjMessage', 'À toi : carte, rester ou doubler ?');
+        setText('bjDealerLine', 'Je vous écoute.');
+        showFeedback('bjFeedback', '');
+      }
+    } else if (r.status === 409 && r.data.game) {
+      bjGame = r.data.game;
+      showFeedback('bjFeedback', 'Une main était déjà en cours : on la reprend.');
+    } else {
+      showFeedback('bjFeedback', errorText(r), true);
+    }
+    renderBj();
+    renderStats();
+  }
+
+  async function actBj(action) {
+    if (bjBusy || !bjGame) return;
+    bjBusy = true;
+    renderBj();
+    const r = await window.Bytes.casino({ action });
+    bjBusy = false;
+    if (r.status === 200) {
+      if (r.data.done) finishBj(r.data);
+      else {
+        bjGame = r.data;
+        window.Bytes.set(r.data.coins);
+        setText('bjMessage', 'Tu as ' + r.data.ptotal + '. Carte, rester ou doubler ?');
+      }
+    } else {
+      if (r.status === 409) { bjGame = null; window.Bytes.refresh(); }
+      showFeedback('bjFeedback', errorText(r), true);
+    }
+    renderBj();
+    renderStats();
+  }
+
+  /* ===== Roulette russe (le serveur cache les balles et calcule tout) ===== */
+  let rrGame = null;     // partie en cours
+  let rrEnd = null;      // dernière partie terminée : { chambers, hit, pulls }
+  let rrBusy = false;
+  let rrSpinning = false;
+  const RR_SLOTS = 6;
+  const rrFmt = (m) => '×' + (Math.round(m * 100) / 100).toFixed(2).replace('.', ',');
+  const rrFirst = (b) => 0.97 * RR_SLOTS / (RR_SLOTS - b);
+  function rrConfig() {
+    return { stake: Math.floor(Number($('rrStake').value)) || 0, bullets: Math.min(5, Math.max(1, Math.floor(Number($('rrBullets').value)) || 1)) };
+  }
+
+  function renderRr() {
+    const drum = $('rrDrum');
+    if (!drum) return;
+    const g = rrGame, end = rrEnd;
+    drum.replaceChildren();
+    drum.classList.toggle('idle', !g);
+    drum.classList.toggle('spin', rrSpinning);
+    for (let i = 0; i < RR_SLOTS; i++) {
+      const c = document.createElement('div');
+      c.className = 'rr-chamber';
+      c.style.setProperty('--a', (i * 60) + 'deg');
+      if (g) {
+        if (i < g.pulls) { c.classList.add('fired'); c.textContent = '✓'; }
+        else if (i === g.pulls) { c.classList.add('current'); c.textContent = '?'; }
+        else c.textContent = '●';
+      } else if (end) {
+        if (end.chambers[i]) { c.classList.add('bullet'); if (end.hit === i) { c.classList.add('hit'); c.textContent = '💥'; } else { c.classList.add('ghost'); c.textContent = '🔴'; } }
+        else if (i < end.pulls) { c.classList.add('fired'); c.textContent = '✓'; }
+        else { c.classList.add('ghost'); c.textContent = '○'; }
+      } else c.textContent = '●';
+      drum.append(c);
+    }
+
+    const cfg = rrConfig();
+    const playing = !!g;
+    $('rrStake').disabled = playing || rrBusy;
+    $('rrBullets').disabled = playing || rrBusy;
+    document.querySelectorAll('[data-rr-stake]').forEach((el) => { el.disabled = playing || rrBusy; });
+    const bullets = playing ? g.bullets : cfg.bullets;
+    const safeTotal = RR_SLOTS - bullets;
+    setText('rrBulletsLabel', String(bullets));
+    setText('rrStatMult', playing && g.pulls ? rrFmt(g.mult) : '×1,00');
+    setText('rrStatGain', playing && g.pulls ? euro(g.payout) : '—');
+    setText('rrStatLeft', playing ? g.pulls + ' / ' + safeTotal : end ? Math.min(end.pulls, RR_SLOTS - end.chambers.filter(Boolean).length) + ' / ' + (RR_SLOTS - end.chambers.filter(Boolean).length) : '0 / ' + safeTotal);
+    setText('rrNext', playing ? (g.left > 0 ? 'Prochain clic à vide : ' + rrFmt(g.next) + ' (' + euro(g.nextPayout) + ')' : '') : 'Premier clic à vide : ' + rrFmt(rrFirst(bullets)));
+    $('rrStart').disabled = playing || rrBusy || !(cfg.stake >= 1 && cfg.stake <= 1000) || cfg.stake > balance();
+    $('rrPull').disabled = !playing || rrBusy;
+    $('rrCash').disabled = !playing || rrBusy || !g.pulls;
+    $('rrCash').textContent = playing && g.pulls ? 'Encaisser ' + euro(g.payout) : 'Encaisser';
+  }
+
+  async function loadRr() {
+    const r = await window.Bytes.casino({ action: 'rr_state' });
+    if (r.status === 200 && !rrBusy) {
+      rrGame = r.data.game;
+      if (rrGame) { rrEnd = null; showFeedback('rrFeedback', 'Partie en cours reprise.'); }
+      renderRr();
+    }
+  }
+
+  async function startRr() {
+    if (rrBusy || rrGame) return;
+    const { stake, bullets } = rrConfig();
+    if (!(stake >= 1 && stake <= 1000)) { showFeedback('rrFeedback', 'Mise entre 1 et 1 000 💾.', true); return; }
+    if (stake > balance()) { showFeedback('rrFeedback', 'Solde insuffisant pour cette mise.', true); return; }
+    rrBusy = true;
+    renderRr();
+    const r = await window.Bytes.casino({ action: 'rr_start', stake, bullets });
+    rrBusy = false;
+    if (r.status === 200) {
+      rrGame = r.data;
+      rrEnd = null;
+      data.stats.staked += stake;
+      addHistory('debit', stake, 'Roulette russe · mise (' + bullets + ' balle' + (bullets > 1 ? 's' : '') + ')', 'Roulette russe');
+      save();
+      showFeedback('rrFeedback', 'Barillet chargé. À toi de jouer…');
+      window.Bytes.set(r.data.coins);
+    } else if (r.status === 409 && r.data.game) {
+      rrGame = r.data.game;
+      showFeedback('rrFeedback', 'Une partie était déjà en cours : on la reprend.');
+    } else {
+      showFeedback('rrFeedback', errorText(r), true);
+    }
+    renderRr();
+    renderStats();
+  }
+
+  function finishRr(d) {
+    const boom = !!d.boom, stake = d.stake, payout = d.payout || 0;
+    rrEnd = { chambers: d.chambers, hit: boom ? d.hit : -1, pulls: d.pulls };
+    rrGame = null;
+    data.stats.rounds += 1;
+    if (payout > 0) {
+      data.stats.paid += payout;
+      data.stats.best = Math.max(data.stats.best, payout);
+      addHistory('credit', payout, 'Roulette russe · encaissement (' + d.pulls + ' clic' + (d.pulls > 1 ? 's' : '') + ', ' + rrFmt(d.mult) + ')', 'Roulette russe');
+    }
+    if (payout > stake) data.stats.wins += 1; else if (payout < stake) data.stats.losses += 1;
+    save();
+    window.Bytes.set(d.coins);
+    renderRr();
+    renderStats();
+    if (boom) {
+      const detail = 'La balle était dans la chambre n°' + (d.hit + 1) + '. Mise perdue : ' + euro(stake) + '.';
+      showFeedback('rrFeedback', '💥 BANG ! Tu perds ta mise de ' + euro(stake) + '.', true);
+      showCasinoOutcome(false, 'BANG !', detail);
+      return;
+    }
+    const net = payout - stake;
+    const detail = d.pulls + ' clic' + (d.pulls > 1 ? 's' : '') + ' à vide · ' + rrFmt(d.mult) + ' · retour ' + euro(payout) + (net > 0 ? ' · bénéfice +' + euro(net) : '');
+    showFeedback('rrFeedback', (d.cleared ? '🏆 Barillet vidé de ses chambres vides ! ' : '💰 Encaissé ! ') + detail);
+    showCasinoOutcome(net > 0 ? true : net === 0 ? null : false, d.cleared ? 'SANS UNE ÉGRATIGNURE !' : 'ENCAISSÉ !', detail + '.');
+  }
+
+  async function pullRr() {
+    if (rrBusy || !rrGame) return;
+    rrBusy = true; rrSpinning = true;
+    renderRr();
+    const [r] = await Promise.all([window.Bytes.casino({ action: 'rr_pull' }), new Promise((res) => setTimeout(res, 650))]);
+    rrBusy = false; rrSpinning = false;
+    if (r.status !== 200) {
+      if (r.status === 409) { rrGame = null; showFeedback('rrFeedback', r.data.error || 'Aucune partie en cours.', true); window.Bytes.refresh(); }
+      else showFeedback('rrFeedback', errorText(r), true);
+      renderRr();
+      return;
+    }
+    if (r.data.boom || r.data.cashed) finishRr(r.data);
+    else {
+      rrGame = r.data;
+      showFeedback('rrFeedback', '*clic* … à vide ! Multiplicateur ' + rrFmt(r.data.mult) + ' — continue ou encaisse.');
+      renderRr();
+    }
+  }
+
+  async function cashRr() {
+    if (rrBusy || !rrGame || !rrGame.pulls) return;
+    rrBusy = true;
+    renderRr();
+    const r = await window.Bytes.casino({ action: 'rr_cashout' });
+    rrBusy = false;
+    if (r.status === 200) finishRr(r.data);
+    else {
+      if (r.status === 409) { rrGame = null; window.Bytes.refresh(); }
+      showFeedback('rrFeedback', errorText(r), true);
+      renderRr();
+    }
+  }
+
   function init() {
     if (initialized) return;
     initialized = true;
@@ -5198,6 +5674,30 @@
     $('minesAction').addEventListener('click', () => (minesGame ? cashoutMines() : startMines()));
     renderMines();
 
+    document.querySelectorAll('[data-bj-stake]').forEach((button) => button.addEventListener('click', () => {
+      if (bjGame || bjBusy) return;
+      bjStake = Number(button.dataset.bjStake);
+      renderBj();
+    }));
+    $('bjDeal').addEventListener('click', startBj);
+    $('bjHit').addEventListener('click', () => actBj('bj_hit'));
+    $('bjStand').addEventListener('click', () => actBj('bj_stand'));
+    $('bjDouble').addEventListener('click', () => actBj('bj_double'));
+    renderBj();
+
+    document.querySelectorAll('[data-rr-stake]').forEach((button) => button.addEventListener('click', () => {
+      const current = Math.floor(Number($('rrStake').value)) || 0;
+      const v = button.dataset.rrStake;
+      $('rrStake').value = v === 'half' ? Math.max(1, Math.floor(current / 2)) : v === 'double' ? Math.min(1000, Math.max(1, current * 2)) : v === 'max' ? Math.max(1, Math.min(1000, balance())) : v;
+      renderRr();
+    }));
+    $('rrStake').addEventListener('input', renderRr);
+    $('rrBullets').addEventListener('input', renderRr);
+    $('rrStart').addEventListener('click', startRr);
+    $('rrPull').addEventListener('click', pullRr);
+    $('rrCash').addEventListener('click', cashRr);
+    renderRr();
+
     $('casinoReset').addEventListener('click', () => {
       if (horseLocked || rouletteLocked || pokerLocked || !window.confirm('Effacer l’historique et les statistiques du casino ?')) return;
       data = defaultData();
@@ -5224,6 +5724,8 @@
       renderRouletteSlip();
       updateHorsePreview();
       renderMines();
+      renderBj();
+      renderRr();
     },
     // API de démonstration réservée à l'interface locale.
     getHistory: () => data.history.slice(),

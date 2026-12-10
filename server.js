@@ -106,7 +106,8 @@ function videoSnapshot() {
 }
 
 // ---------- Jeux 1 contre 1 (le serveur arbitre tout : impossible de tricher) ----------
-const GAME_TYPES = ['morpion', 'puissance4', 'pong', 'echecs'];
+const GAME_TYPES = ['morpion', 'puissance4', 'pong', 'echecs', 'pfc'];
+const PFC_TURN_MS = 45000; // temps pour choisir à chaque manche (pierre-feuille-ciseaux)
 const MAX_GAMES = 40;
 const games = new Map();      // id -> partie
 const sseBySid = new Map();   // identifiant de page -> connexion SSE (pour écrire aux joueurs et spectateurs)
@@ -120,13 +121,13 @@ function newGame(type, player) {
     id: nextGameId++, type, status: 'waiting', players: [player], turn: 0, winner: null, reason: '',
     winCells: [], board: type === 'morpion' ? Array(9).fill(0) : type === 'puissance4' ? Array(42).fill(0) : [],
     pong: null, chess: null, chessLegal: [], chessCheck: false, reps: null, white: 0, clock: null, time: 'none',
-    drawOffer: null, startedAt: 0, statsDone: false, createdAt: now, lastActivity: now, finishedAt: 0, watchers: new Map(), // sid -> { seat } (-1 = spectateur)
+    drawOffer: null, stake: 0, escrow: [false, false], pfc: null, settled: false, refunded: false, startedAt: 0, statsDone: false, createdAt: now, lastActivity: now, finishedAt: 0, watchers: new Map(), // sid -> { seat } (-1 = spectateur)
   };
 }
 
 const isActive = (g) => g.status !== 'finished';
 const countSpectators = (g) => [...g.watchers.values()].filter((w) => w.seat < 0).length;
-const lobbyView = (g) => ({ id: g.id, type: g.type, status: g.status, players: g.players.map((p) => ({ name: p.name, cid: p.cid })), spectators: countSpectators(g), time: g.time });
+const lobbyView = (g) => ({ id: g.id, type: g.type, status: g.status, players: g.players.map((p) => ({ name: p.name, cid: p.cid })), spectators: countSpectators(g), time: g.time, stake: g.stake });
 const lobbyList = () => [...games.values()].filter(isActive).map(lobbyView);
 const findActiveByKey = (key) => [...games.values()].find((g) => isActive(g) && g.players.some((p) => p.key === key));
 
@@ -135,7 +136,7 @@ function publicGame(g) {
     id: g.id, type: g.type, status: g.status, players: g.players.map((p) => ({ name: p.name, cid: p.cid })),
     turn: g.turn, winner: g.winner, reason: g.reason, winCells: g.winCells, board: g.board,
     spectators: countSpectators(g), score: g.pong ? g.pong.score : null,
-    time: g.time, reward: g.reward || null, white: g.white, drawOffer: g.drawOffer, chess: g.type === 'echecs' ? publicChess(g) : null, clock: clockView(g),
+    time: g.time, reward: g.reward || null, stake: g.stake, refunded: g.refunded, pfc: pfcView(g), white: g.white, drawOffer: g.drawOffer, chess: g.type === 'echecs' ? publicChess(g) : null, clock: clockView(g),
   };
 }
 
@@ -151,6 +152,7 @@ const broadcastLobby = () => broadcast('games', lobbyList());
 const broadcastUsers = () => broadcast('users', onlineList());
 
 function closeGame(g) { // table supprimée : on prévient ceux qui la regardaient
+  settlePfc(g, null); // la mise du créateur lui est rendue
   sendToGame(g, 'game', { id: g.id, closed: true });
   games.delete(g.id);
 }
@@ -162,6 +164,7 @@ function finishGame(g, winner, reason) {
   g.winner = winner;
   g.reason = reason || '';
   g.finishedAt = Date.now();
+  settlePfc(g, winner);
   recordResult(g);
   pushGame(g);
   broadcastLobby();
@@ -179,6 +182,7 @@ function startGame(g) {
     };
   }
   if (g.type === 'echecs') startChess(g);
+  if (g.type === 'pfc') g.pfc = { round: 1, picks: [null, null], score: [0, 0], last: null, roundStart: Date.now() };
 }
 
 function checkMorpion(board) {
@@ -283,6 +287,7 @@ setInterval(() => {
     if (g.status === 'waiting' && (gone[0] || now - g.createdAt > 600000)) { closeGame(g); changed = true; }
     else if (g.status === 'playing') {
       if (gone[0] || gone[1]) finishGame(g, gone[0] ? 1 : 0, 'déconnexion');
+      else if (g.type === 'pfc' && now - g.pfc.roundStart > PFC_TURN_MS) pfcTimeout(g);
       else if (now - g.lastActivity > (g.type === 'pong' ? 60000 : g.type === 'echecs' ? 3600000 : 300000)) finishGame(g, null, 'inactivité');
     } else if (g.status === 'finished' && (now - g.finishedAt > 120000 || (g.watchers.size === 0 && now - g.finishedAt > 10000))) {
       games.delete(g.id);
@@ -318,7 +323,9 @@ function handleGame(action, data, who, sid) {
     const already = findActiveByKey(who.key);
     if (already) return { code: 409, body: { id: already.id } };
     if (games.size >= MAX_GAMES) return { code: 429 };
+    if (String(data.type) === 'pfc') { const err = pfcCheck(who, data.stake); if (err) return err; }
     const g = newGame(String(data.type), { ...who, offlineAt: 0 });
+    if (g.type === 'pfc') { g.stake = data.stake; g.escrow[0] = true; pfcTake(who, g.stake); }
     if (g.type === 'echecs' && Object.prototype.hasOwnProperty.call(CHESS_TIMES, String(data.time))) g.time = String(data.time);
     games.set(g.id, g);
     if (sid) g.watchers.set(sid, { seat: 0 });
@@ -333,7 +340,9 @@ function handleGame(action, data, who, sid) {
     if (game.status !== 'waiting' || game.players.length !== 1 || game.players[0].key === who.key) return { code: 409 };
     const already = findActiveByKey(who.key);
     if (already) return { code: 409, body: { id: already.id } };
+    if (game.type === 'pfc') { const err = pfcCheck(who, game.stake); if (err) return err; }
     game.players.push({ ...who, offlineAt: 0 });
+    if (game.type === 'pfc') { pfcTake(who, game.stake); game.escrow[1] = true; }
     startGame(game);
     if (sid) game.watchers.set(sid, { seat: 1 });
     pushGame(game);
@@ -383,6 +392,7 @@ function handleGame(action, data, who, sid) {
     }
 
     if (game.type === 'echecs') return chessMove(game, seat, data);
+    if (game.type === 'pfc') return pfcMove(game, seat, data);
     if (game.turn !== seat) return { code: 409 }; // pas ton tour
     let placed = -1;
     if (game.type === 'morpion') {
@@ -419,6 +429,66 @@ function handleGame(action, data, who, sid) {
   }
 
   return { code: 400 };
+}
+
+// ---------- Pierre-feuille-ciseaux avec mise ----------
+// Chacun mise le même nombre de bytes (prélevés à la création de la table et à l'arrivée de l'adversaire).
+// Premier à 2 manches gagnées ; une manche nulle est rejouée. Le gagnant empoche tout le pot (2 × la mise).
+// Table annulée, égalité de temps ou personne ne joue : chacun récupère sa mise. Pas de commission de la maison.
+// Les choix restent secrets côté serveur jusqu'à ce que les deux joueurs aient choisi.
+function pfcCheck(who, stake) {
+  const id = identities.get(who.cid);
+  if (!id || id.key !== who.key) return { code: 403, body: { error: 'Identité inconnue, recharge la page.' } };
+  if (!isStake(stake)) return { code: 400, body: { error: 'Mise invalide (1 à ' + MAX_STAKE + ' 💾).' } };
+  const e = walletOf(statEntry(who.cid, id.name));
+  if (e.coins < stake) return { code: 402, body: { error: 'Pas assez de bytes pour cette mise (' + stake + ' 💾).' } };
+  return null;
+}
+function pfcTake(who, stake) {
+  const e = walletOf(statEntry(who.cid, identities.get(who.cid).name));
+  e.coins -= stake;
+  saveStatsSoon();
+  pushWallet(who.cid);
+}
+function settlePfc(g, winner) { // appelé une seule fois : paie le gagnant, ou rembourse ceux qui avaient misé
+  if (g.type !== 'pfc' || !g.stake || g.settled) return;
+  g.settled = true;
+  g.reward = [0, 0];
+  if ((winner === 0 || winner === 1) && g.escrow[0] && g.escrow[1]) {
+    g.reward[winner] = g.stake * 2;
+    addBytes(g.players[winner].cid, g.players[winner].name, g.stake * 2);
+  } else {
+    g.refunded = true;
+    g.players.forEach((p, i) => { if (g.escrow[i]) { g.reward[i] = g.stake; addBytes(p.cid, p.name, g.stake); } });
+  }
+}
+function pfcView(g) {
+  if (g.type !== 'pfc' || !g.pfc) return null;
+  const s = g.pfc;
+  return { score: s.score, round: s.round, last: s.last, picked: [s.picks[0] !== null, s.picks[1] !== null], left: Math.max(0, s.roundStart + PFC_TURN_MS - Date.now()) };
+}
+function pfcMove(g, seat, data) {
+  const pick = data.pick, s = g.pfc;
+  if (!Number.isInteger(pick) || pick < 0 || pick > 2) return { code: 400 };
+  if (s.picks[seat] !== null) return { code: 409 }; // choix déjà verrouillé pour cette manche
+  s.picks[seat] = pick;
+  if (s.picks[0] === null || s.picks[1] === null) { pushGame(g); return { code: 204 }; }
+  const [a, b] = s.picks; // 0 pierre, 1 feuille, 2 ciseaux : la feuille bat la pierre, les ciseaux battent la feuille, la pierre bat les ciseaux
+  const winner = a === b ? 'draw' : (a - b + 3) % 3 === 1 ? 0 : 1;
+  s.last = { picks: [a, b], winner, round: s.round };
+  s.picks = [null, null];
+  s.round++;
+  s.roundStart = Date.now();
+  if (winner !== 'draw') s.score[winner]++;
+  if (winner !== 'draw' && s.score[winner] >= 2) { finishGame(g, winner, ''); return { code: 204 }; }
+  pushGame(g);
+  return { code: 204 };
+}
+function pfcTimeout(g) { // un joueur ne répond plus : s'il est le seul à avoir choisi, l'autre perd ; si personne n'a choisi, mises rendues
+  const [a, b] = g.pfc.picks;
+  if (a !== null && b === null) finishGame(g, 0, 'temps écoulé');
+  else if (b !== null && a === null) finishGame(g, 1, 'temps écoulé');
+  else finishGame(g, null, 'inactivité');
 }
 
 function finishAfterMove(g, seat) {
@@ -739,6 +809,7 @@ function addBytes(cid, name, n) {
   return e;
 }
 function payGame(g, verified) {
+  if (g.type === 'pfc') return; // la mise et le pot sont réglés par settlePfc
   const [a, b] = g.players;
   if (!verified[0] || !verified[1] || a.cid === b.cid) return;
   if ((g.reason === 'forfait' || g.reason === 'déconnexion') && Date.now() - g.startedAt < 30000) return;
@@ -1135,6 +1206,8 @@ function handleCasino(data) {
     return play(stake, cmp > 0 ? Math.floor(stake * 1.9) : cmp === 0 ? stake : 0, { player, dealer, mine: a.label, theirs: b.label, cmp });
   }
   if (typeof data.action === 'string' && data.action.startsWith('mines_')) return handleMines(data, cid, e, refuse);
+  if (typeof data.action === 'string' && data.action.startsWith('bj_')) return handleBlackjack(data, cid, e, refuse);
+  if (typeof data.action === 'string' && data.action.startsWith('rr_')) return handleRussian(data, cid, e, refuse);
   return refuse('Action inconnue.');
 }
 
@@ -1260,6 +1333,163 @@ function minesCashout(cid, g, e) {
   minesGames.delete(cid);
   saveStatsSoon();
   return { code: 200, body: { boom: false, cashed: true, cleared: view.left === 0, mines: g.mines, revealed: g.revealed, stake: g.stake, count: g.count, mult: view.mult, payout: view.payout, coins: e.coins } };
+}
+
+// ---------- Blackjack (comme au casino de GTA Online) ----------
+// 6 jeux de cartes mélangés par le serveur. Blackjack payé 3:2, victoire ×2, égalité = mise rendue.
+// Le croupier tire jusqu'à 17 et reste sur tous les 17. Le joueur peut tirer, rester ou doubler (2 premières cartes).
+const bjGames = new Map(); // cid -> { stake, deck, player, dealer, doubled, at }
+
+function bjDeck() {
+  const ranks = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'], suits = ['♠', '♥', '♦', '♣'], d = [];
+  for (let n = 0; n < 6; n++) for (let s = 0; s < 4; s++) for (let r = 0; r < 13; r++) d.push({ rank: ranks[r], suit: suits[s], s, v: r === 0 ? 11 : Math.min(10, r + 1) });
+  for (let i = d.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [d[i], d[j]] = [d[j], d[i]]; }
+  return d;
+}
+function bjScore(cards) { // l'as vaut 11, ou 1 si on dépasserait 21
+  let total = cards.reduce((a, c) => a + c.v, 0), aces = cards.filter((c) => c.v === 11).length;
+  while (total > 21 && aces) { total -= 10; aces--; }
+  return { total, soft: aces > 0 };
+}
+const bjNatural = (cards) => cards.length === 2 && bjScore(cards).total === 21;
+function bjView(g, e) { // ce que le joueur a le droit de voir : jamais la 2e carte du croupier
+  const s = bjScore(g.player);
+  return { stake: g.stake, player: g.player, dealer: [g.dealer[0], null], ptotal: s.total, psoft: s.soft, canDouble: g.player.length === 2 && e.coins >= g.stake, coins: e.coins };
+}
+function bjFinish(cid, g, e, outcome) {
+  const payout = outcome === 'blackjack' ? Math.floor(g.stake * 2.5) : outcome === 'win' ? g.stake * 2 : outcome === 'push' ? g.stake : 0;
+  e.coins += payout;
+  bjGames.delete(cid);
+  saveStatsSoon();
+  return { code: 200, body: { done: true, outcome, player: g.player, dealer: g.dealer, ptotal: bjScore(g.player).total, dtotal: bjScore(g.dealer).total, stake: g.stake, doubled: !!g.doubled, payout, coins: e.coins } };
+}
+function bjStand(cid, g, e) {
+  while (bjScore(g.dealer).total < 17) g.dealer.push(g.deck.pop());
+  const p = bjScore(g.player).total, d = bjScore(g.dealer).total;
+  return bjFinish(cid, g, e, d > 21 || p > d ? 'win' : p === d ? 'push' : 'lose');
+}
+setInterval(() => { // mains abandonnées depuis plus de 3 h : supprimées (la mise est perdue)
+  const now = Date.now();
+  for (const [c, g] of bjGames) if (now - g.at > 3 * 3600 * 1000) bjGames.delete(c);
+}, 10 * 60 * 1000);
+
+function handleBlackjack(data, cid, e, refuse) {
+  const action = data.action;
+  const g = bjGames.get(cid);
+
+  if (action === 'bj_state') return { code: 200, body: { game: g ? bjView(g, e) : null, coins: e.coins } };
+
+  if (action === 'bj_start') {
+    if (g) return { code: 409, body: { error: 'Une main est déjà en cours.', game: bjView(g, e) } };
+    const stake = data.stake;
+    if (!isStake(stake)) return refuse('Mise invalide.');
+    if (stake > e.coins) return refuse('Pas assez de bytes.');
+    e.coins -= stake;
+    const deck = bjDeck();
+    const game = { stake, deck, player: [], dealer: [], doubled: false, at: Date.now() };
+    game.player.push(deck.pop()); game.dealer.push(deck.pop()); game.player.push(deck.pop()); game.dealer.push(deck.pop());
+    bjGames.set(cid, game);
+    const pn = bjNatural(game.player), dn = bjNatural(game.dealer);
+    if (pn || dn) return bjFinish(cid, game, e, pn && dn ? 'push' : pn ? 'blackjack' : 'lose'); // le croupier vérifie son blackjack tout de suite
+    saveStatsSoon();
+    return { code: 200, body: bjView(game, e) };
+  }
+
+  if (!g) return { code: 409, body: { error: 'Aucune main en cours.' } };
+  g.at = Date.now();
+
+  if (action === 'bj_hit') {
+    g.player.push(g.deck.pop());
+    const t = bjScore(g.player).total;
+    if (t > 21) return bjFinish(cid, g, e, 'bust');
+    if (t === 21) return bjStand(cid, g, e); // 21 : on reste automatiquement
+    return { code: 200, body: bjView(g, e) };
+  }
+  if (action === 'bj_stand') return bjStand(cid, g, e);
+  if (action === 'bj_double') {
+    if (g.player.length !== 2) return refuse('Tu ne peux doubler qu’avec tes deux premières cartes.');
+    if (e.coins < g.stake) return refuse('Pas assez de bytes pour doubler.');
+    e.coins -= g.stake;
+    g.stake *= 2;
+    g.doubled = true;
+    g.player.push(g.deck.pop());
+    if (bjScore(g.player).total > 21) return bjFinish(cid, g, e, 'bust');
+    return bjStand(cid, g, e);
+  }
+  return refuse('Action inconnue.');
+}
+
+// ---------- Roulette russe (bytes fictifs) : un barillet de 6 chambres, 1 à 5 balles cachées par le serveur ----------
+// Chaque clic à vide fait monter le multiplicateur ; on encaisse quand on veut. Un BANG = la mise est perdue.
+// Multiplicateur après k clics = 0,97 × Π (6 − i) / (6 − balles − i) : 3 % d'avantage pour la maison.
+const RR_SLOTS = 6;
+const rrGames = new Map(); // cid -> { stake, bullets, chambers: [6 booléens], pulls, at }
+
+function rrFactor(bullets, k) {
+  let m = k > 0 ? MINES_EDGE : 1;
+  for (let i = 0; i < k; i++) m *= (RR_SLOTS - i) / (RR_SLOTS - bullets - i);
+  return m;
+}
+function rrView(g) { // jamais la position des balles
+  const left = RR_SLOTS - g.bullets - g.pulls;
+  const f = rrFactor(g.bullets, g.pulls), nf = left > 0 ? rrFactor(g.bullets, g.pulls + 1) : 0;
+  return {
+    stake: g.stake, bullets: g.bullets, pulls: g.pulls, left, mult: round2(f), payout: g.pulls ? Math.floor(g.stake * f) : 0,
+    next: left > 0 ? round2(nf) : 0, nextPayout: left > 0 ? Math.floor(g.stake * nf) : 0,
+  };
+}
+setInterval(() => {
+  const now = Date.now();
+  for (const [c, g] of rrGames) if (now - g.at > 3 * 3600 * 1000) rrGames.delete(c);
+}, 10 * 60 * 1000);
+
+function rrCashout(cid, g, e) {
+  const v = rrView(g);
+  e.coins += v.payout;
+  rrGames.delete(cid);
+  saveStatsSoon();
+  return { code: 200, body: { boom: false, cashed: true, cleared: v.left === 0, chambers: g.chambers, pulls: g.pulls, stake: g.stake, bullets: g.bullets, mult: v.mult, payout: v.payout, coins: e.coins } };
+}
+
+function handleRussian(data, cid, e, refuse) {
+  const action = data.action;
+  const g = rrGames.get(cid);
+
+  if (action === 'rr_state') return { code: 200, body: { game: g ? rrView(g) : null, coins: e.coins } };
+
+  if (action === 'rr_start') {
+    if (g) return { code: 409, body: { error: 'Une partie est déjà en cours.', game: rrView(g) } };
+    const stake = data.stake, bullets = data.bullets;
+    if (!isStake(stake)) return refuse('Mise invalide.');
+    if (!Number.isInteger(bullets) || bullets < 1 || bullets > RR_SLOTS - 1) return refuse('Nombre de balles invalide (1 à 5).');
+    if (stake > e.coins) return refuse('Pas assez de bytes.');
+    e.coins -= stake;
+    const slots = [0, 1, 2, 3, 4, 5];
+    for (let i = slots.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [slots[i], slots[j]] = [slots[j], slots[i]]; }
+    const loaded = slots.slice(0, bullets);
+    const game = { stake, bullets, chambers: Array.from({ length: RR_SLOTS }, (_, i) => loaded.includes(i)), pulls: 0, at: Date.now() };
+    rrGames.set(cid, game);
+    saveStatsSoon();
+    return { code: 200, body: { ...rrView(game), coins: e.coins } };
+  }
+
+  if (!g) return { code: 409, body: { error: 'Aucune partie en cours.' } };
+  g.at = Date.now();
+
+  if (action === 'rr_pull') {
+    if (g.chambers[g.pulls]) { // BANG : la mise est perdue
+      rrGames.delete(cid);
+      return { code: 200, body: { boom: true, hit: g.pulls, chambers: g.chambers, pulls: g.pulls, stake: g.stake, bullets: g.bullets, payout: 0, coins: e.coins } };
+    }
+    g.pulls++;
+    if (g.pulls < RR_SLOTS - g.bullets) return { code: 200, body: { boom: false, ...rrView(g), coins: e.coins } };
+    return rrCashout(cid, g, e); // toutes les chambres vides sont passées : encaissement automatique
+  }
+  if (action === 'rr_cashout') {
+    if (!g.pulls) return refuse('Appuie au moins une fois sur la détente avant d’encaisser.');
+    return rrCashout(cid, g, e);
+  }
+  return refuse('Action inconnue.');
 }
 
 // ---------- Dessin : une salle ouverte à tout le monde (aucune limite de joueurs) ----------
@@ -1915,7 +2145,7 @@ const server = http.createServer((req, res) => {
   // casino : mises et tirages
   if (req.method === 'POST' && url === '/casino') {
     readJson(req, res, (data) => {
-      const fastGame = typeof data.action === 'string' && data.action.startsWith('mines_'); // les clics de Mines s'enchaînent vite
+      const fastGame = typeof data.action === 'string' && /^(mines|bj|rr)_/.test(data.action); // les clics de Mines s'enchaînent vite
       const kind = data.action === 'ranking' ? 'casinor' : fastGame ? 'casinom' : 'casino';
       if (tooFast(req, kind, data.action === 'ranking' ? 100 : fastGame ? 120 : 500, data.key)) { res.writeHead(429); return res.end(); }
       const out = handleCasino(data);
