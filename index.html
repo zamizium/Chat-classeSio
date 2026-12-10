@@ -605,24 +605,32 @@
     .casino-history-row { grid-template-columns:70px 1fr auto; gap:6px; }
   }
   /* Pierre-feuille-ciseaux */
-  .pfc { display:grid; gap:14px; justify-items:center; width:min(100%,460px); margin:0 auto; }
-  .pfcpot { padding:8px 16px; border:1px solid rgba(229,189,114,.45); border-radius:999px; color:#f0d7a4; font-size:13px; font-weight:700; text-align:center; }
-  .pfcscore { display:flex; align-items:center; justify-content:center; gap:16px; font-weight:700; }
-  .pfcscore b { font-size:38px; font-variant-numeric:tabular-nums; }
-  .pfcscore span { font-size:14px; }
-  .pfcreveal { display:flex; align-items:center; justify-content:center; gap:26px; min-height:92px; font-size:58px; line-height:1; }
-  .pfcreveal div { text-align:center; opacity:.65; }
-  .pfcreveal div.win { opacity:1; filter:drop-shadow(0 0 12px rgba(125,213,162,.9)); }
-  .pfcreveal small { display:block; margin-top:6px; font-size:11px; font-weight:600; color:#aab3c8; }
-  .pfcpick { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; width:100%; }
-  .pfc .pfcpick button { padding:14px 4px 10px; font-size:42px; line-height:1; color:#fff; background:#1d2640; border:1px solid #2c3a63; border-radius:14px; }
-  .pfc .pfcpick button small { display:block; margin-top:6px; font-size:11px; font-weight:600; color:#aab3c8; }
-  .pfc .pfcpick button:hover:not(:disabled) { background:#2c3a63; }
+  .pfc { display:grid; gap:22px; justify-items:center; width:min(100%,760px); margin:0 auto; padding:8px 0 4px; }
+  .pfcpot { padding:12px 24px; border:1px solid rgba(229,189,114,.45); border-radius:999px; color:#f0d7a4; font-size:18px; font-weight:700; text-align:center; }
+  .pfcscore { display:flex; align-items:center; justify-content:center; gap:26px; font-weight:700; }
+  .pfcscore b { font-size:72px; line-height:1; font-variant-numeric:tabular-nums; }
+  .pfcscore span { font-size:20px; }
+  .pfcreveal { display:flex; align-items:center; justify-content:center; gap:60px; min-height:190px; font-size:120px; line-height:1; }
+  .pfcreveal div { text-align:center; opacity:.65; animation:pfcPop .3s ease-out; }
+  .pfcreveal div.win { opacity:1; filter:drop-shadow(0 0 18px rgba(125,213,162,.95)); }
+  .pfcreveal small { display:block; margin-top:10px; font-size:16px; font-weight:600; color:#aab3c8; }
+  @keyframes pfcPop { from { transform:scale(.6); opacity:0; } to { transform:scale(1); } }
+  .pfcpick { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; width:100%; }
+  .pfc .pfcpick button { padding:26px 6px 18px; font-size:84px; line-height:1; color:#fff; background:#1d2640; border:1px solid #2c3a63; border-radius:22px; }
+  .pfc .pfcpick button small { display:block; margin-top:10px; font-size:17px; font-weight:600; color:#aab3c8; }
+  .pfc .pfcpick button:hover:not(:disabled) { background:#2c3a63; transform:translateY(-3px); }
   .pfc .pfcpick button:disabled { opacity:.55; cursor:default; }
-  .pfc .pfcpick button.chosen { opacity:1; border-color:#e4bf79; box-shadow:0 0 0 3px rgba(228,191,121,.5); }
-  .pfcinfo { min-height:1.3em; color:#aab3c8; font-size:13px; text-align:center; }
+  .pfc .pfcpick button.chosen { opacity:1; border-color:#e4bf79; box-shadow:0 0 0 4px rgba(228,191,121,.5); }
+  .pfcinfo { min-height:1.5em; color:#c9d0e2; font-size:18px; text-align:center; }
   .pfcstake { align-self:stretch; display:flex; align-items:center; gap:8px; color:#aab3c8; font-size:13px; }
   .pfcstake input { flex:1; min-width:0; }
+  @media (max-width:560px) {
+    .pfcreveal { gap:30px; min-height:130px; font-size:80px; }
+    .pfcscore b { font-size:54px; }
+    .pfc .pfcpick button { padding:18px 4px 12px; font-size:58px; }
+    .pfcpot, .pfcinfo { font-size:15px; }
+  }
+  @media (prefers-reduced-motion:reduce) { .pfcreveal div { animation:none; } }
   /* Blackjack + Roulette russe */
   .casino-gamecard.bj-card { background:linear-gradient(130deg,#1b3b2f,#171e31); }
   .casino-gamecard.rr-card { background:linear-gradient(130deg,#3b2222,#171e31); }
@@ -2337,6 +2345,9 @@
   // ----- Pierre-feuille-ciseaux : choix secrets, révélés quand les deux ont joué -----
   const PFC_ICON = ['✊', '✋', '✌️'], PFC_NAME = ['Pierre', 'Feuille', 'Ciseaux'];
   let pfcMine = null; // mon choix local pour la manche en cours : { id, round, pick }
+  let pfcSeen = null; // dernier résultat de manche vu : { id, round, t } (t = moment où on l'a vu la 1re fois)
+  let pfcHideTimer = 0;
+  const PFC_REVEAL_MS = 3000;
   function buildPfc(g) {
     const s = g.pfc, seat = room.seat;
     const wrap = mk('div', 'pfc');
@@ -2346,7 +2357,15 @@
       sc.append(mk('span', '', g.players[0].name), mk('b', '', String(s.score[0])), mk('span', '', '—'), mk('b', '', String(s.score[1])), mk('span', '', g.players[1].name));
       wrap.append(sc);
       const rev = mk('div', 'pfcreveal');
+      let showLast = false;
       if (s.last) {
+        if (!pfcSeen || pfcSeen.id !== g.id || pfcSeen.round !== s.last.round) pfcSeen = { id: g.id, round: s.last.round, t: performance.now() };
+        const age = performance.now() - pfcSeen.t;
+        showLast = g.status === 'finished' || age < PFC_REVEAL_MS; // à la fin de la partie, on garde le dernier résultat affiché
+        clearTimeout(pfcHideTimer);
+        if (showLast && g.status !== 'finished') pfcHideTimer = setTimeout(() => { if (room && room.game && room.game.type === 'pfc') buildPfc(room.game); }, PFC_REVEAL_MS - age + 30);
+      }
+      if (showLast) {
         [0, 1].forEach((i) => {
           const box = mk('div', s.last.winner === i ? 'win' : '');
           box.append(mk('span', '', PFC_ICON[s.last.picks[i]]), mk('small', '', PFC_NAME[s.last.picks[i]]));
@@ -2354,7 +2373,7 @@
         });
         const verdict = s.last.winner === 'draw' ? 'Manche nulle : on rejoue !' : g.players[s.last.winner].name + ' gagne la manche ' + s.last.round;
         wrap.append(rev, mk('div', 'pfcinfo', verdict));
-      } else wrap.append(rev);
+      } else wrap.append(rev, mk('div', 'pfcinfo', ''));
       if (g.status === 'playing') {
         if (seat >= 0) {
           const mine = pfcMine && pfcMine.id === g.id && pfcMine.round === s.round ? pfcMine.pick : -1;
