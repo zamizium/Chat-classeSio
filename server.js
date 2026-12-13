@@ -1211,6 +1211,27 @@ function handleCasino(data) {
   return refuse('Action inconnue.');
 }
 
+// Annonce à tout le monde un gain net positif, une fois le coup terminé (toast « casino-win » de la page).
+// Les réponses intermédiaires (Mines, roulette russe en cours) affichent un gain possible : elles ne comptent pas.
+const CASINO_GAME_NAMES = { horses: 'Tiercé', roulette: 'Roulette', poker: 'Poker', mines: 'Mines', bj: 'Blackjack', rr: 'Roulette russe' };
+let casinoRound = 0;
+function announceCasinoWin(data, out) {
+  if (out.code !== 200 || !out.body) return;
+  const b = out.body, action = String(data.action || '');
+  const finished = ['horses', 'roulette', 'poker'].includes(action) || b.cashed === true || b.done === true;
+  if (!finished) return;
+  const amount = b.payout - b.stake;
+  if (!Number.isSafeInteger(amount) || amount <= 0) return;
+  const id = identities.get(String(data.cid || ''));
+  if (!id) return;
+  broadcast('casino-win', {
+    roundId: Date.now().toString(36) + '-' + (++casinoRound), // unique même après un redémarrage du serveur
+    playerName: id.name,
+    amount,
+    game: CASINO_GAME_NAMES[action.split('_')[0]] || 'Casino',
+  });
+}
+
 // ---------- Dons : donner des bytes à n'importe quel joueur connu du serveur ----------
 // Le serveur vérifie tout : identité de l'expéditeur, destinataire existant, solde suffisant. Le destinataire est prévenu en message privé.
 function handleGive(data) {
@@ -2149,6 +2170,7 @@ const server = http.createServer((req, res) => {
       const kind = data.action === 'ranking' ? 'casinor' : fastGame ? 'casinom' : 'casino';
       if (tooFast(req, kind, data.action === 'ranking' ? 100 : fastGame ? 120 : 500, data.key)) { res.writeHead(429); return res.end(); }
       const out = handleCasino(data);
+      announceCasinoWin(data, out);
       res.writeHead(out.code, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(out.body));
     });

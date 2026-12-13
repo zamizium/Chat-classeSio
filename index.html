@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chat de classe</title>
+<title>BTS SIO CORP — Social Hub</title>
 <style>
   :root {
     --bg: #eef1f6;
@@ -528,6 +528,23 @@
   .podium-place { padding:13px; border:1px solid #66583b; border-radius:12px; background:linear-gradient(145deg,#322d25,#1a2131); text-align:center; }
   .podium-place strong { display:block; color:#f0d7a4; font-family:Georgia,serif; font-size:24px; }
   .podium-place span { display:block; margin-top:4px; color:#bdc6d4; font-size:11px; }
+  .roulette-hud { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; margin:0 0 13px; }
+  .roulette-hud-item { min-width:0; padding:13px 15px; border:1px solid #3b465b; border-radius:12px; background:linear-gradient(145deg,#202a3e,#151d2d); box-shadow:inset 0 1px rgba(255,255,255,.035); }
+  .roulette-hud-item>span { display:block; color:#aab3c4; font-size:9px; font-weight:800; letter-spacing:.12em; }
+  .roulette-hud-item strong { display:block; margin:6px 0 3px; color:#f5e1b5; font-size:clamp(17px,2.4vw,23px); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+  .roulette-hud-item small { color:#8793a9; font-size:10px; }
+  .roulette-hud-highlight { border-color:rgba(211,174,103,.55); background:radial-gradient(circle at 90% 0,rgba(211,174,103,.13),transparent 45%),linear-gradient(145deg,#2b2a2a,#171e31); }
+  .roulette-hud-highlight strong { color:#e8c77f; }
+  .casino-win-toast { position:fixed; z-index:9999; top:18px; right:18px; display:flex; align-items:center; gap:11px; width:min(390px,calc(100vw - 28px)); padding:13px 15px; border:1px solid rgba(226,190,119,.62); border-radius:14px; background:linear-gradient(125deg,#28271f,#151c2a 72%); color:#f8f2e7; box-shadow:0 14px 42px rgba(0,0,0,.38); pointer-events:none; animation:casinoToastIn .28s ease-out both; }
+  .casino-win-toast[hidden] { display:none; }
+  .casino-win-toast-icon { display:grid; place-items:center; flex:0 0 34px; width:34px; height:34px; border-radius:50%; background:rgba(226,190,119,.16); color:#f2d394; font-size:19px; }
+  .casino-win-toast-copy { display:grid; gap:3px; min-width:0; flex:1; }
+  .casino-win-toast-copy strong { font-size:12px; }
+  .casino-win-toast-copy small { color:#c0c7d2; font-size:11px; overflow-wrap:anywhere; }
+  .casino-win-toast-tag { color:#e8c77f; font-size:8px; font-weight:900; letter-spacing:.14em; }
+  @keyframes casinoToastIn { from { opacity:0; transform:translateY(-8px); } to { opacity:1; transform:translateY(0); } }
+  @media(max-width:520px) { .roulette-hud { grid-template-columns:1fr 1fr; } .roulette-hud-highlight { grid-column:1/-1; } .casino-win-toast { top:10px; right:10px; } }
+  @media(prefers-reduced-motion:reduce) { .casino-win-toast { animation:none; } }
   .roulette-layout { display:grid; grid-template-columns:minmax(280px,.9fr) minmax(0,1.1fr); gap:13px; align-items:start; }
   .roulette-wheel-panel { display:flex; flex-direction:column; align-items:center; }
   .roulette-wheel-stage { position:relative; width:min(100%,410px); aspect-ratio:1; display:grid; place-items:center; }
@@ -867,11 +884,162 @@
   #alBar { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--line); }
   #alBar strong { font-size: 15px; }
   #alFrame { flex: 1; width: 100%; border: 0; background: #0b111a; }
+
+
+  /* ===== BTS SIO CORP · refonte visuelle, logique originale conservée ===== */
+  :root {
+    --bg:#0b1020; --panel:#121a2b; --ink:#edf2fb; --muted:#9aa8bf;
+    --me:#6b83ff; --line:rgba(164,181,214,.16); --pop:#d9b66f;
+    color-scheme:dark;
+  }
+  html,body { min-height:100%; background:#090e1b; }
+  body {
+    width:100%; max-width:none; margin:0; color:var(--ink);
+    background:radial-gradient(ellipse at 68% -12%,rgba(81,105,174,.22),transparent 38%),
+      radial-gradient(ellipse at 5% 90%,rgba(37,71,92,.18),transparent 34%),
+      linear-gradient(145deg,#0b1020 0%,#0d1424 54%,#101827 100%);
+    font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  }
+  body::before { content:""; position:fixed; inset:0; pointer-events:none; z-index:0; opacity:.13;
+    background-image:linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px);
+    background-size:42px 42px; mask-image:linear-gradient(to bottom,black,transparent 88%); }
+  #appDock { position:fixed; z-index:90; inset:12px auto 12px 12px; width:76px; display:flex; flex-direction:column; align-items:center; gap:7px; padding:13px 8px;
+    border:1px solid rgba(178,194,225,.15); border-radius:24px; background:rgba(12,19,33,.88); backdrop-filter:blur(20px);
+    box-shadow:0 18px 55px rgba(0,0,0,.32),inset 0 1px rgba(255,255,255,.05); }
+  .dock-brand { width:48px; height:48px; display:flex; flex-direction:column; justify-content:center; align-items:center; border-radius:15px;
+    background:linear-gradient(145deg,#d9bd7a,#8e6d38); color:#171a22; box-shadow:0 7px 22px rgba(202,166,96,.2); }
+  .dock-brand span { font:900 24px/22px Georgia,serif; } .dock-brand small { font-size:8px; font-weight:900; letter-spacing:.16em; }
+  .dock-divider { width:34px; height:1px; margin:5px 0 3px; background:rgba(255,255,255,.13); }
+  .dock-app { width:58px; min-height:57px; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:3px; padding:6px 2px;
+    color:#aebbd0; background:transparent; border:1px solid transparent; border-radius:15px; cursor:pointer; transition:background .18s,border-color .18s,transform .18s,color .18s; }
+  .dock-app span { font-size:21px; line-height:24px; } .dock-app small { font-size:9px; font-weight:700; letter-spacing:.02em; }
+  .dock-app:hover { color:#fff; background:rgba(255,255,255,.09); border-color:rgba(255,255,255,.08); transform:translateY(-2px); }
+  .dock-app.active { color:#fff; background:linear-gradient(145deg,rgba(104,130,255,.25),rgba(104,130,255,.08)); border-color:rgba(126,149,255,.28); box-shadow:inset 0 0 0 1px rgba(255,255,255,.025); }
+  .dock-app.casino-launch span { color:#e4c47d; } .dock-spacer { flex:1; }
+  .dock-settings { min-height:54px; }
+  body > header { position:relative; z-index:2; flex:0 0 auto; margin:12px 16px 0 104px; padding:13px 18px; min-height:68px; gap:14px;
+    border:1px solid var(--line); border-radius:19px; background:rgba(17,26,43,.82); backdrop-filter:blur(18px); box-shadow:0 12px 35px rgba(0,0,0,.16); }
+  body > header h1 { font-size:14px; flex:0 0 auto; }
+  #renameBtn { color:#f2f5fc; background:transparent; border:0; padding:5px 2px; font-weight:750; font-size:14px; }
+  #renameBtn:hover { background:rgba(255,255,255,.06); }
+  #status { color:#aab8cf; font-size:11px; white-space:nowrap; }
+  #status:not(.off)::before { content:""; display:inline-block; width:7px; height:7px; margin-right:7px; border-radius:50%; background:#48d69a; box-shadow:0 0 10px rgba(72,214,154,.55); }
+  #status.off::before { content:""; display:inline-block; width:7px; height:7px; margin-right:7px; border-radius:50%; background:#e7a35c; }
+  .tools { margin-left:auto; gap:8px; }
+  .tools #layoutBtn,.tools #dmBtn,.tools #gamesBtn,.tools #videoBtn,.tools #alBtn,.tools #roueBtn { display:none !important; }
+  #pseudo { width:132px; padding:9px 12px; border:1px solid var(--line); border-radius:12px; color:#f2f5fc; background:rgba(255,255,255,.055); }
+  #pseudo::placeholder { color:#8392aa; }
+  #avatarBtn { width:38px; height:38px; border-radius:12px; background:rgba(255,255,255,.07); border-color:var(--line); }
+  #bgBtn,#clearBtn { width:36px; height:36px; border-radius:11px; background:rgba(255,255,255,.055); color:#dce5f4; border-color:var(--line); }
+  #list { position:relative; z-index:1; min-height:0; width:auto; max-width:none; margin:12px 16px 0 104px; padding:22px clamp(16px,4vw,58px); gap:11px; border:1px solid var(--line); border-bottom:0;
+    border-radius:20px 20px 0 0; background:rgba(15,23,39,.63); box-shadow:inset 0 1px rgba(255,255,255,.025); }
+  .msg { max-width:min(76%,760px); padding:11px 15px; color:#e9effa; background:#172238; border:1px solid rgba(166,185,220,.13); border-radius:17px 17px 17px 6px; box-shadow:0 6px 18px rgba(0,0,0,.12); }
+  .msg.me { color:#fff; background:linear-gradient(145deg,#586fe1,#465bc0); border-color:rgba(155,171,255,.28); border-radius:17px 17px 6px 17px; }
+  .meta { color:#a7b5ca; } .msg.me .meta { color:#e0e5ff; }
+  .quote { background:rgba(255,255,255,.07); }
+  #preview,#replybar { position:relative; z-index:2; margin-left:104px; padding:9px 18px; color:#eaf0fb; background:#121b2d; border-color:var(--line); }
+  #preview span,#replybar span { color:#aab8ce; }
+  body > form#form { position:relative; z-index:3; flex:0 0 auto; margin:0 16px 12px 104px; padding:12px 14px; border:1px solid var(--line); border-top:1px solid var(--line); border-radius:0 0 19px 19px;
+    background:rgba(17,26,43,.94); backdrop-filter:blur(16px); box-shadow:0 14px 35px rgba(0,0,0,.2); }
+  #text { min-height:44px; padding:11px 16px; color:#f4f6fb; background:#0c1424; border:1px solid rgba(162,181,216,.17); border-radius:14px; }
+  #text::placeholder { color:#8392aa; }
+  #form .icon { width:43px; min-width:43px; border-radius:13px; color:#dce5f4; background:#1b2940; border-color:rgba(162,181,216,.15); }
+  #sendBtn { min-width:94px; border-radius:13px; background:linear-gradient(135deg,#7288ff,#5369d9); box-shadow:0 6px 18px rgba(83,105,217,.22); }
+  button { transition:filter .16s,transform .16s,background .16s; } button:hover:not(:disabled) { filter:brightness(1.08); }
+  #bgPanel { position:fixed; z-index:100; top:88px; right:22px; color:#edf2fb; background:#121c2f; border-color:var(--line); box-shadow:0 18px 50px rgba(0,0,0,.38); }
+  #bgPanel .plain { color:#eaf0fb; background:#1b2940; border-color:var(--line); }
+  .empty { color:#9aa9c1; background:rgba(23,34,55,.8); border-color:var(--line); }
+  /* Applications existantes : navigation plein écran, transition discrète */
+  #dmPage,#videoPage,#gamesPage,#alPage { animation:appEnter .22s ease-out both; }
+  @keyframes appEnter { from { opacity:0; transform:translateY(7px) scale(.995); } to { opacity:1; transform:none; } }
+  #videoPage,#gamesPage { background:radial-gradient(ellipse at 70% 0%,rgba(75,95,156,.22),transparent 40%),#0b1120; }
+  .vhead { position:sticky; top:0; z-index:4; padding:14px 20px; background:rgba(12,19,33,.92); border-bottom:1px solid rgba(255,255,255,.08); backdrop-filter:blur(16px); }
+  .vhead strong { letter-spacing:.02em; }
+  #gamesPage .gwrap { width:min(100%,1180px); }
+  #gamesPage .gwrap h2 { color:#d4deef; font-size:12px; letter-spacing:.12em; }
+  #gamesPage .gcard,#gamesPage .grow { background:linear-gradient(145deg,#17243a,#111b2d); border-color:rgba(160,181,219,.16); box-shadow:0 10px 28px rgba(0,0,0,.15); }
+  #gamesPage .gcard { min-height:150px; border-radius:18px; transition:transform .18s,border-color .18s,box-shadow .18s; }
+  #gamesPage .gcard:hover { transform:translateY(-3px); border-color:rgba(135,157,255,.4); box-shadow:0 16px 34px rgba(0,0,0,.24); }
+  #gamesPage .gcard strong { color:#f0f4fc; }
+  #gamesPage .gsub,#gamesPage .gnote { color:#aab8ce; }
+  #gamesPage .plain { color:#eaf0fb; background:#1b2940; border-color:rgba(160,181,219,.17); }
+  #gamesPage button:not(.plain) { background:linear-gradient(135deg,#7187ff,#5268d7); }
+  #gamesPage .gcard button { border-radius:11px; }
+  /* Casino : garder les tables, onglets et mécaniques d'origine ; rehausser seulement l'accueil. */
+  #gCasino { --gold:#e4c47d; --gold2:#f3dda8; --casino-panel:#172234; --casino-line:#45513f; color:#f8f3e8; }
+  .casino-headline { border-color:rgba(224,195,126,.25); background:radial-gradient(circle at 80% 10%,rgba(220,184,105,.2),transparent 34%),linear-gradient(120deg,#1d2c2a,#111b24 68%,#172033); box-shadow:0 18px 42px rgba(0,0,0,.22); }
+  .casino-headline h1 { letter-spacing:.035em; text-transform:uppercase; }
+  .casino-slogan { color:#e6d5b0; }
+  .casino-welcome { position:relative; overflow:hidden; border:1px solid rgba(226,195,125,.3); background:radial-gradient(circle at 85% 50%,rgba(210,172,91,.2),transparent 27%),linear-gradient(115deg,#18352c,#17251f 55%,#20202a); box-shadow:inset 0 1px rgba(255,255,255,.06),0 15px 34px rgba(0,0,0,.22); }
+  .casino-welcome::after { content:""; position:absolute; top:-80%; left:-25%; width:25%; height:260%; transform:rotate(24deg); background:linear-gradient(90deg,transparent,rgba(255,255,255,.13),transparent); animation:casinoShine 5.5s ease-in-out infinite; pointer-events:none; }
+  @keyframes casinoShine { 0%,58% { left:-30%; } 82%,100% { left:130%; } }
+  .casino-welcome .casino-eyebrow { color:#efd28e; letter-spacing:.2em; }
+  .casino-welcome h2 { color:#fff5df; font-family:Georgia,serif; letter-spacing:.025em; }
+  .casino-welcome p { color:#e1d7c3; }
+  .casino-welcome-mark { color:rgba(231,199,131,.72); text-shadow:0 0 35px rgba(229,192,117,.28); }
+  .casino-risk-notice { display:flex; align-items:flex-start; gap:11px; margin:12px 0 18px; padding:12px 15px; border:1px solid rgba(221,188,119,.23); border-radius:13px; background:rgba(21,31,34,.86); color:#d7dfdc; }
+  .casino-risk-notice .risk-mark { flex:0 0 auto; color:#e8c77e; font-size:19px; line-height:1; }
+  .casino-risk-notice strong { display:block; margin-bottom:3px; color:#e8cb8c; font-size:10px; letter-spacing:.1em; }
+  .casino-risk-notice p { margin:0; color:#b8c5c1; font-size:11px; line-height:1.55; }
+  .casino-tabs { scrollbar-width:thin; }
+  .casino-tab { transition:background .16s,border-color .16s,transform .16s; }
+  .casino-tab:hover { transform:translateY(-1px); }
+  :focus-visible { outline:2px solid #9aabff !important; outline-offset:3px; }
+  @media (max-width:760px) {
+    #appDock { inset:auto 10px 9px 10px; width:auto; height:68px; flex-direction:row; justify-content:space-around; gap:2px; padding:5px 7px; border-radius:19px; }
+    .dock-brand,.dock-divider,.dock-spacer { display:none; }
+    .dock-app { width:auto; min-width:0; flex:1; min-height:54px; border-radius:13px; }
+    .dock-app span { font-size:19px; } .dock-app small { font-size:8px; }
+    body > header { margin:10px 10px 0; padding:10px 12px; border-radius:16px; }
+    body > header h1 { max-width:110px; overflow:hidden; text-overflow:ellipsis; }
+    #list { margin:10px 10px 0; padding:16px 12px; border-radius:16px 16px 0 0; }
+    .msg { max-width:90%; }
+    #preview,#replybar { margin-left:10px; margin-right:10px; }
+    body > form#form { margin:0 10px 86px; padding:9px; border-radius:0 0 16px 16px; gap:6px; }
+    #form .icon { min-width:38px; width:38px; }
+    #sendBtn { min-width:68px; padding:0 12px; }
+    #pseudo { width:98px; }
+    #bgPanel { top:76px; right:10px; width:min(290px,calc(100vw - 20px)); }
+    .casino-risk-notice { margin-top:10px; }
+  }
+  @media (max-width:390px) { .dock-app small { font-size:7px; } .dock-app span { font-size:17px; } #pseudo { width:82px; } }
+  @media (prefers-reduced-motion:reduce) {
+    *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
+  }
+
+
+  /* Finition casino classique : feutre vert, laiton brossé et éclairage chaud. */
+  #gCasino { background:radial-gradient(ellipse at 50% 0,rgba(174,132,67,.09),transparent 42%),linear-gradient(180deg,rgba(8,20,19,.2),transparent 45%); }
+  #gCasino .casino-headline { border-color:rgba(207,171,105,.42); background:radial-gradient(circle at 88% 18%,rgba(211,174,103,.2),transparent 24%),linear-gradient(115deg,#102e28 0%,#14251f 48%,#261f1b 100%); box-shadow:inset 0 1px rgba(255,255,255,.07),0 12px 30px rgba(0,0,0,.14); }
+  #gCasino .casino-headline h1 { color:#f5e5c4; text-shadow:0 2px 18px rgba(226,190,119,.14); }
+  #gCasino .casino-welcome { border-color:rgba(207,171,105,.38); background:radial-gradient(circle at 82% 50%,rgba(226,190,119,.13),transparent 28%),linear-gradient(115deg,#174538,#102b25 64%,#33261d); box-shadow:inset 0 1px rgba(255,255,255,.06); }
+  #gCasino .casino-welcome-mark { color:rgba(230,194,126,.28); text-shadow:0 0 35px rgba(226,190,119,.15); }
+  #gCasino .casino-gamecard { border-color:rgba(194,161,103,.28); background:linear-gradient(135deg,#1b3b32,#17251f 72%,#25221d); box-shadow:inset 0 1px rgba(255,255,255,.04),0 8px 20px rgba(0,0,0,.12); transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease; }
+  #gCasino .casino-gamecard:hover { transform:translateY(-2px); border-color:rgba(226,190,119,.58); box-shadow:0 12px 24px rgba(0,0,0,.2); }
+  #gCasino .casino-gamecard.roulette-card { background:linear-gradient(135deg,#17483a,#142a25 68%,#25211d); }
+  #gCasino .casino-panel { border-color:rgba(194,161,103,.25); background:linear-gradient(145deg,#1b2b29,#171e31 72%); box-shadow:inset 0 1px rgba(255,255,255,.035); }
+  #gCasino .casino-tab.active { border-color:#d6b36f; background:linear-gradient(120deg,rgba(214,179,111,.2),rgba(25,75,59,.55)); color:#f5dfb1; box-shadow:inset 0 1px rgba(255,255,255,.08); }
+  #gCasino .casino-balance { border-color:rgba(226,190,119,.48); background:linear-gradient(135deg,rgba(20,54,43,.9),rgba(15,22,32,.92)); }
+  @media(prefers-reduced-motion:reduce) { #gCasino .casino-gamecard { transition:none; } #gCasino .casino-gamecard:hover { transform:none; } }
 </style>
 </head>
 <body>
+
+  <aside id="appDock" aria-label="Applications BTS SIO CORP">
+    <div class="dock-brand" aria-label="BTS SIO CORP"><span>B</span><small>SIO</small></div>
+    <div class="dock-divider"></div>
+    <button type="button" class="dock-app active" data-app="chat" aria-label="Salon général" title="Salon général"><span>⌂</span><small>Chat</small></button>
+    <button type="button" class="dock-app" data-app="private" aria-label="Messages privés" title="Messages privés"><span>✉</span><small>Privé</small></button>
+    <button type="button" class="dock-app" data-app="games" aria-label="Jeux" title="Jeux"><span>🎮</span><small>Jeux</small></button>
+    <button type="button" class="dock-app casino-launch" data-app="casino" aria-label="Casino BTS" title="Casino BTS"><span>♠</span><small>Casino</small></button>
+    <button type="button" class="dock-app" data-app="video" aria-label="Vidéo synchronisée" title="Vidéo synchronisée"><span>▶</span><small>Vidéo</small></button>
+    <button type="button" class="dock-app" data-app="city" aria-label="American Life" title="American Life"><span>🏙</span><small>Ville</small></button>
+    <button type="button" class="dock-app" data-app="wheel" aria-label="Roue des gages" title="Roue des gages"><span>🎡</span><small>Roue</small></button>
+    <div class="dock-spacer"></div>
+    <button type="button" class="dock-app dock-settings" data-app="settings" aria-label="Personnalisation" title="Personnalisation"><span>⚙</span><small>Réglages</small></button>
+  </aside>
   <header>
-    <h1><button type="button" id="renameBtn" title="Renommer le chat (pour tout le monde)"><span id="chatName">Chat de classe</span><span aria-hidden="true">✏️</span></button></h1>
+    <h1><button type="button" id="renameBtn" title="Renommer le chat (pour tout le monde)"><span id="chatName">Général</span><span aria-hidden="true">✏️</span></button></h1>
     <span id="status" class="off">connexion…</span>
     <div class="tools">
     <button type="button" id="avatarBtn" class="av" title="Ma photo de profil" aria-label="Ma photo de profil">📷</button>
@@ -1046,11 +1214,12 @@
     </div>
 
     <div id="gCasino" class="gwrap" hidden>
+      <div id="casinoWinToast" class="casino-win-toast" role="status" aria-live="polite" aria-atomic="true" hidden><span class="casino-win-toast-icon">✦</span><span class="casino-win-toast-copy"><strong id="casinoWinToastTitle">Belle victoire</strong><small id="casinoWinToastDetail"></small></span><span class="casino-win-toast-tag">GAGNÉ</span></div>
       <div class="casino-headline">
         <div>
           <div class="casino-kicker">✦ CASINO PRIVÉ · CRÉDITS VIRTUELS ✦</div>
-          <h1 class="casinio-brand">Casinio<span>✦</span></h1>
-          <p class="casinio-slogan">Si tu comprends pas Prade, viens détruire ton épargne.</p>
+          <h1 class="casinio-brand">CASINO BTS<span>✦</span></h1>
+          <p class="casinio-slogan">Tables privées · monnaie virtuelle</p>
         </div>
         <div class="casino-balance">
           <span>PORTEFEUILLE</span>
@@ -1073,12 +1242,16 @@
       <section class="casino-view" data-casino-view="home">
         <div class="casino-welcome">
           <div>
-            <span class="casino-eyebrow">BIENVENUE DANS L'ARÈNE</span>
-            <h2>À toi de jouer.</h2>
-            <p>Les portes sont ouvertes. Choisis ta table, mise tes bytes et tente ta chance.</p>
+            <span class="casino-eyebrow">✦ BIENVENUE AU CASINO BTS ✦</span>
+            <h2>La table est ouverte.</h2>
+            <p>Si tu comprends pas Prade, viens détruire ton épargne.</p>
           </div>
           <div class="casino-welcome-mark">♠</div>
         </div>
+        <aside class="casino-risk-notice" role="note" aria-label="Information sur le jeu" >
+          <span class="risk-mark">ⓘ</span>
+          <div><strong>JEU FICTIF — BYTES SANS VALEUR RÉELLE</strong><p>Aucun argent réel n'est engagé. Le jeu peut prendre trop de place : fixe-toi des limites, fais des pauses et arrête si tu perds le contrôle. Ne mise jamais d’argent réel et ne cherche pas à te refaire.</p></div>
+        </aside>
         <div class="casino-gamecards">
           <article class="casino-gamecard horse-card">
             <div class="casino-game-art">🏇</div>
@@ -1144,6 +1317,11 @@
         <div class="casino-section-head">
           <div><span class="casino-eyebrow">37 NUMÉROS · ZÉRO VERT</span><h2>Roulette européenne</h2><p>Place tes jetons, puis lance la bille.</p></div>
           <div class="casino-pill">PAIEMENTS EUROPÉENS</div>
+        </div>
+        <div class="roulette-hud" aria-label="Tableau de bord de la roulette">
+          <div class="roulette-hud-item"><span>SOLDE DISPONIBLE</span><strong id="rouletteHudBalance">—</strong><small>Ton portefeuille</small></div>
+          <div class="roulette-hud-item"><span>MISES SUR LA TABLE</span><strong id="rouletteHudStake">0 💾</strong><small id="rouletteHudBetCount">Aucun pari sélectionné</small></div>
+          <div class="roulette-hud-item roulette-hud-highlight"><span>MEILLEUR GAIN NET POSSIBLE</span><strong id="rouletteHudPotential">—</strong><small>Selon les mises actuelles · résultat non garanti</small></div>
         </div>
         <div class="roulette-layout">
           <div class="casino-panel roulette-wheel-panel">
@@ -4191,6 +4369,32 @@
   document.getElementById('alBack').addEventListener('click', closeAL);
 
   const es = new EventSource('/events?sid=' + sid);
+  // Le serveur doit émettre cet événement uniquement après confirmation d'un gain net positif.
+  // Payload attendu : { roundId, playerName, amount, game } ; amount = bénéfice net en bytes.
+  let lastCasinoToastAt = 0;
+  const seenCasinoRounds = new Set();
+  let casinoToastTimer = 0;
+  es.addEventListener('casino-win', (event) => {
+    let win;
+    try { win = JSON.parse(event.data); } catch { return; }
+    const amount = Number(win && win.amount);
+    const playerName = String(win && win.playerName || '').trim().slice(0, 32);
+    const game = String(win && win.game || 'Casino').trim().slice(0, 24);
+    const roundId = String(win && win.roundId || '');
+    if (!playerName || !Number.isSafeInteger(amount) || amount <= 0 || !roundId || seenCasinoRounds.has(roundId)) return;
+    seenCasinoRounds.add(roundId);
+    if (seenCasinoRounds.size > 120) seenCasinoRounds.delete(seenCasinoRounds.values().next().value);
+    const now = Date.now();
+    if (now - lastCasinoToastAt < 9000) return; // limite anti-spam : un toast maximum toutes les 9 secondes
+    lastCasinoToastAt = now;
+    const toast = $('casinoWinToast');
+    if (!toast) return;
+    setText('casinoWinToastTitle', playerName + ' vient de gagner +' + euro(amount));
+    setText('casinoWinToastDetail', game + ' · gain net confirmé');
+    toast.hidden = false;
+    if (casinoToastTimer) clearTimeout(casinoToastTimer);
+    casinoToastTimer = window.setTimeout(() => { toast.hidden = true; }, 5200);
+  });
   es.onopen = () => { setStatus(true); hello(true); }; // on se (re)présente au serveur à chaque connexion
   es.addEventListener('open', () => { // connexion rétablie : on se réabonne à sa partie
     if (!room) return;
@@ -4614,7 +4818,7 @@
     document.querySelectorAll('[data-casino-view]').forEach((view) => {
       view.hidden = view.dataset.casinoView !== tab;
     });
-    if (tab === 'roulette') drawWheel(wheelRotation, -Math.PI / 2);
+    if (tab === 'roulette') { renderRouletteSlip(); drawWheel(wheelRotation, -Math.PI / 2); }
     if (tab === 'poker') resetPoker();
     if (tab === 'mines') { renderMines(); loadMines(); }
     if (tab === 'blackjack') { renderBj(); loadBj(); }
@@ -4903,6 +5107,17 @@
     showFeedback('rouletteFeedback', '');
   }
 
+  function getRouletteBestNet() {
+    const total = getRouletteTotal();
+    if (!rouletteBets.length) return 0;
+    let best = -Infinity;
+    for (let result = 0; result <= 36; result += 1) {
+      const payout = rouletteBets.reduce((sum, bet) => sum + bet.stake * betMultiplier(bet, result), 0);
+      best = Math.max(best, payout - total);
+    }
+    return Number.isFinite(best) ? best : 0;
+  }
+
   function renderRouletteSlip() {
     const root = $('rouletteSlip');
     root.replaceChildren();
@@ -4931,8 +5146,13 @@
         root.append(row);
       });
     }
-    setText('rouletteSlipTotal', euro(getRouletteTotal()));
-    setText('rouletteAfterBalance', euro(balance() - getRouletteTotal()));
+    const totalStake = getRouletteTotal();
+    setText('rouletteSlipTotal', euro(totalStake));
+    setText('rouletteAfterBalance', euro(balance() - totalStake));
+    setText('rouletteHudBalance', euro(balance()));
+    setText('rouletteHudStake', euro(totalStake));
+    setText('rouletteHudBetCount', rouletteBets.length + (rouletteBets.length > 1 ? ' paris sélectionnés' : rouletteBets.length ? ' pari sélectionné' : 'Aucun pari sélectionné'));
+    setText('rouletteHudPotential', rouletteBets.length ? (getRouletteBestNet() > 0 ? '+' : '') + euro(getRouletteBestNet()) : '—');
     $('rouletteSpin').disabled = rouletteLocked || !rouletteBets.length;
     $('rouletteUndo').disabled = rouletteLocked || !rouletteBets.length;
     $('rouletteClear').disabled = rouletteLocked || !rouletteBets.length;
@@ -5646,6 +5866,7 @@
     renderHorseEntries();
     renderRouletteGrid();
     renderWheelHistory();
+    renderRouletteSlip();
     drawWheel();
     if (data.recentWheel.length) showRouletteResult(data.recentWheel[0]);
     renderStats();
@@ -5752,5 +5973,43 @@
 })();
 
 </script>
+
+<script>
+(() => {
+  const dock = document.getElementById('appDock');
+  if (!dock) return;
+  const $ = (id) => document.getElementById(id);
+  const closeOverlays = () => {
+    if ($('dmPage') && !$('dmPage').hidden) $('dmClose')?.click();
+    if ($('gamesPage') && !$('gamesPage').hidden) $('gamesBack')?.click();
+    if ($('videoPage') && !$('videoPage').hidden) $('videoBack')?.click();
+    if ($('alPage') && !$('alPage').hidden) $('alBack')?.click();
+  };
+  const activate = (name) => {
+    dock.querySelectorAll('.dock-app').forEach((b) => b.classList.toggle('active', b.dataset.app === name));
+    if (name === 'chat') { closeOverlays(); $('text')?.focus({preventScroll:true}); return; }
+    if (name === 'private') { closeOverlays(); $('dmBtn')?.click(); return; }
+    if (name === 'games') {
+      closeOverlays(); $('gamesBtn')?.click();
+      if (typeof showLobby === 'function') showLobby();
+      return;
+    }
+    if (name === 'casino') {
+      closeOverlays(); $('gamesBtn')?.click();
+      if (typeof showCasino === 'function') showCasino(); else $('gCasinoBtn')?.click();
+      return;
+    }
+    if (name === 'video') { closeOverlays(); $('videoBtn')?.click(); return; }
+    if (name === 'city') { closeOverlays(); $('alBtn')?.click(); return; }
+    if (name === 'wheel') { $('roueBtn')?.click(); return; }
+    if (name === 'settings') { $('bgBtn')?.click(); return; }
+  };
+  dock.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-app]');
+    if (button) activate(button.dataset.app);
+  });
+})();
+</script>
+
 </body>
 </html>
