@@ -1942,17 +1942,24 @@ const AL = {
     or: { name: 'Veste dorée', color: '#d4a73c', price: 1500 },
   },
   CARS: {
-    citadine: { name: 'Citadine Bolt', price: 1800, speed: 30, color: '#3a7bd5' },
-    pickup: { name: 'Pick-up Ranger', price: 5200, speed: 33, color: '#8a5a32' },
-    berline: { name: 'Berline Prestige', price: 9500, speed: 38, color: '#1f2430' },
-    moto: { name: 'Moto Falco', price: 4200, speed: 42, color: '#d9342b' },
-    sport: { name: 'Sportive Vortex', price: 24000, speed: 48, color: '#d9342b' },
+    citadine: { name: 'Citadine Bolt', price: 0, speed: 30, color: '#3a7bd5' },
+    pickup: { name: 'Pick-up Ranger', price: 0, speed: 33, color: '#8a5a32' },
+    berline: { name: 'Berline Prestige', price: 0, speed: 38, color: '#1f2430' },
+    moto: { name: 'Moto Falco', price: 0, speed: 42, color: '#d9342b' },
+    sport: { name: 'Sportive Vortex', price: 0, speed: 48, color: '#d9342b' },
     // véhicules 3D détaillés (modèles glTF servis depuis al/models/)
-    scooter: { name: 'Scooter Urbano 125', price: 2600, speed: 26, color: '#c9ced6', kind: 'bike' },
-    cross: { name: 'Moto-cross Dune 250', price: 7800, speed: 40, color: '#f26a10', kind: 'bike' },
-    cruiser: { name: 'Cruiser Liberty', price: 12800, speed: 40, color: '#161616', kind: 'bike' },
-    sportbike: { name: 'Moto Strada RR', price: 16500, speed: 58, color: '#1f5fd1', kind: 'bike' },
-    jet: { name: 'Chasseur F-90 Talon', price: 120000, speed: 104, color: '#8a9db3', kind: 'jet' },
+    scooter: { name: 'Scooter Urbano 125', price: 0, speed: 26, color: '#c9ced6', kind: 'bike' },
+    cross: { name: 'Moto-cross Dune 250', price: 0, speed: 40, color: '#f26a10', kind: 'bike' },
+    cruiser: { name: 'Cruiser Liberty', price: 0, speed: 40, color: '#161616', kind: 'bike' },
+    sportbike: { name: 'Moto Strada RR', price: 0, speed: 58, color: '#1f5fd1', kind: 'bike' },
+    jet: { name: 'Chasseur F-90 Talon', price: 0, speed: 104, color: '#8a9db3', kind: 'jet' },
+    suv: { name: 'SUV Trailmaster', price: 0, speed: 36, color: '#4c5d4a' },
+    supercar: { name: 'Supercar Aurum', price: 0, speed: 56, color: '#f2b705' },
+    police: { name: 'Interceptor de police', price: 0, speed: 44, color: '#ffffff' },
+    ambulance: { name: 'Ambulance', price: 0, speed: 34, color: '#f4f4f2' },
+    van: { name: 'Fourgon utilitaire', price: 0, speed: 34, color: '#e9edf2' },
+    bus: { name: 'Bus urbain', price: 0, speed: 16, color: '#f2c80f' },
+    rue: { name: 'Break familial', price: 0, speed: 24, color: '#6b8e5a' },
   },
   WORK_PAY: 90, WORK_COOLDOWN: 45000, MOTEL_PRICE: 60,
 };
@@ -1967,7 +1974,7 @@ function alProfile(cid, name) {
   for (const [k, v] of Object.entries(AL.START)) if (p[k] === undefined) p[k] = JSON.parse(JSON.stringify(v));
   return p;
 }
-const alView = (p) => ({ cash: p.cash, bank: p.bank, energy: Math.round(p.energy), inv: p.inv, cars: p.cars, outfit: p.outfit, owned: Array.isArray(p.owned) ? p.owned : ['bleu'], job: p.job ? { x: p.job.x, z: p.job.z, reward: p.job.reward, deadline: p.job.deadline, kind: p.job.kind || 'colis' } : null, look: Number.isInteger(p.look) ? p.look : 0 });
+const alView = (p) => ({ cash: p.cash, bank: p.bank, energy: Math.round(p.energy), inv: p.inv, cars: Object.keys(AL.CARS), outfit: p.outfit, owned: Array.isArray(p.owned) ? p.owned : ['bleu'], job: p.job ? { x: p.job.x, z: p.job.z, reward: p.job.reward, deadline: p.job.deadline, kind: p.job.kind || 'colis' } : null, look: Number.isInteger(p.look) ? p.look : 0 });
 const alSlots = (inv) => Object.values(inv).filter((n) => n > 0).length;
 function alAddItem(p, id, n) {
   const have = p.inv[id] || 0;
@@ -2321,11 +2328,8 @@ function handleAL(data) {
   if (a === 'buycar') {
     const c = AL.CARS[data.car];
     if (!c) return fail('Modèle inconnu.');
-    if (p.cars.includes(data.car)) return fail('Tu as déjà ce modèle. Va le chercher au garage.');
-    const total = p.cash + p.bank;
-    if (total < c.price) return fail('Il te manque ' + (c.price - total) + ' $.');
-    const fromCash = Math.min(p.cash, c.price);
-    p.cash -= fromCash; p.bank -= c.price - fromCash; p.cars.push(data.car);
+    // tous les véhicules sont gratuits : rien n'est débité, le modèle est simplement disponible au garage
+    if (!p.cars.includes(data.car)) p.cars.push(data.car);
     return done('🚗 Félicitations ! La ' + c.name + ' est à toi. Elle t’attend au garage.');
   }
   return fail('Action inconnue.');
