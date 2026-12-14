@@ -1993,7 +1993,7 @@ const CB = {
   HP: 100, HEAD: 1.8, KO_MS: 5000, PROT_MS: 4000, REGEN_AFTER: 8000,
   PUNCH: { dmg: 9, reach: 2.2, cd: 340 }, KICK: { dmg: 14, reach: 2.7, cd: 600 },
   GUN: { 1: { dmg: 16, cd: 150, range: 70, mag: 17, rel: 1300 }, 2: { dmg: 11, cd: 70, range: 110, mag: 30, rel: 1800 } },
-  SPAWNS: [[14, 14], [0, 170], [-70, 205], [70, 205], [10, -64], [-10, 64], [-92, -10], [92, 10], [-64, 10], [64, -10]],
+  SPAWNS: [[14, 14], [0, 170], [-70, 205], [70, 205], [10, -64], [-10, 64], [-92, -10], [92, 10], [-64, 10], [64, -10], [200, 0], [-200, 0], [-405, 24], [400, 0], [0, -175], [0, -400]],
 };
 let alBoxes = []; // murs de la ville : [x0, x1, z0, z1, hauteur], exportés depuis le monde du client
 try { alBoxes = JSON.parse(fs.readFileSync(path.join(__dirname, 'al', 'boxes.json'), 'utf8')); } catch { alBoxes = []; }
@@ -2144,7 +2144,7 @@ function handleAL(data) {
     const outfit = AL.OUTFITS[p.outfit] ? AL.OUTFITS[p.outfit].color : '#2f6fd0';
     const prev = live || {};
     const nowS = Date.now();
-    const nx = alNum(data.x, -200, 200), nz = alNum(data.z, -200, 320);
+    const nx = alNum(data.x, -540, 540), nz = alNum(data.z, -540, 320);
     const np = {
       name: id.name, x: nx, y: alNum(data.y, 0, 40), z: nz,
       yaw: alNum(data.yaw, -100, 100), s: alNum(data.s, -60, 60), car, outfit, look: Number.isInteger(p.look) ? p.look : 0, emo: Math.max(0, Math.min(39, Math.floor(Number(data.emo) || 0))), at: nowS,
