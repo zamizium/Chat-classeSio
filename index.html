@@ -2107,6 +2107,7 @@
 </div>
 <script src="/blockblast.js"></script>
 <script src="/flappy.js"></script>
+<script src="/pong.js"></script>
 <script>
   const list = document.getElementById('list');
   const form = document.getElementById('form');
@@ -2875,6 +2876,7 @@
   pongCanvas.width = PW * 2;
   pongCanvas.height = PH * 2;
   const pctx = pongCanvas.getContext('2d');
+  const pst = { ball: { x: 0, y: 0, vx: 0, vy: 0 }, paddles: [0, 0], speed: 0 }; // état réutilisé pour le prolongement de la balle
   let pong = null;                 // dernière image reçue : { p, b, s, z, at }
   let myY = PH / 2, lastSentY = PH / 2;
   const dispY = [PH / 2, PH / 2];  // positions affichées des deux raquettes
@@ -2938,9 +2940,12 @@
     if (g.status === 'playing' && pong) {
       let bx = PW / 2, by = PH / 2;
       if (pong.z <= 0) {
-        const dt = Math.min(0.08, (now - pong.at) / 1000);
-        bx = pong.b[0] + pong.b[2] * dt;
-        by = fold(pong.b[1] + pong.b[3] * dt);
+        // même moteur que le serveur (pas fixe, murs, raquettes) : la balle rebondit à l'écran exactement où le serveur la fait rebondir
+        let left = Math.min(0.08, (now - pong.at) / 1000);
+        const B = pst.ball; B.x = pong.b[0]; B.y = pong.b[1]; B.vx = pong.b[2]; B.vy = pong.b[3];
+        pst.paddles[0] = pong.p[0]; pst.paddles[1] = pong.p[1]; pst.speed = Math.hypot(B.vx, B.vy);
+        if (window.PG) { while (left > 0) { const h = Math.min(left, PG.STEP); PG.move(pst, h); left -= h; } bx = B.x; by = B.y; }
+        else { bx = B.x + B.vx * left; by = fold(B.y + B.vy * left); }
       }
       pctx.fillStyle = '#fff';
       pctx.beginPath(); pctx.arc(bx, by, PBALL, 0, Math.PI * 2); pctx.fill();

@@ -177,7 +177,7 @@ function startGame(g) {
   g.startedAt = Date.now();
   if (g.type === 'pong') {
     g.pong = {
-      paddles: [PONG.H / 2, PONG.H / 2], ball: { x: PONG.W / 2, y: PONG.H / 2, vx: 0, vy: 0 },
+      paddles: [PONG.H / 2, PONG.H / 2], targets: [PONG.H / 2, PONG.H / 2], acc: 0, ball: { x: PONG.W / 2, y: PONG.H / 2, vx: 0, vy: 0 },
       score: [0, 0], pause: 1.5, serveTo: Math.floor(Math.random() * 2), speed: PONG.V0,
     };
   }
@@ -205,46 +205,75 @@ function checkP4(board, row, col) {
   return null;
 }
 
-function pongBounce(s, seat) {
-  const B = s.ball;
-  const rel = Math.max(-1, Math.min(1, (B.y - s.paddles[seat]) / (PONG.PH / 2 + PONG.R)));
-  s.speed = Math.min(PONG.VMAX, s.speed + 28);
-  B.vx = Math.cos(rel) * s.speed * (seat === 0 ? 1 : -1);
-  B.vy = Math.sin(rel) * s.speed;
-  B.x = seat === 0 ? PONG.MARGIN + PONG.PW + PONG.R : PONG.W - PONG.MARGIN - PONG.PW - PONG.R;
+// ---------- Pong : physique partagée (serveur = arbitre, navigateur = prolongement visuel identique) ----------
+// Pas fixe de 1/120 s : à la vitesse max (780 px/s) la balle avance de 6,5 px par pas, moins que son rayon (8) : elle ne peut pas traverser une raquette.
+function createPong() {
+  var W = 800, H = 500, PH = 90, PW = 12, MARGIN = 24, R = 8, V0 = 380, VMAX = 780, STEP = 1 / 120, PSPEED = 2600;
+  function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+  // cercle (balle) contre rectangle (raquette) : face, arête et coin sont traités séparément
+  function paddleHit(st, seat) {
+    var B = st.ball, py = st.paddles[seat];
+    var x0 = seat === 0 ? MARGIN : W - MARGIN - PW, x1 = x0 + PW, y0 = py - PH / 2, y1 = py + PH / 2;
+    var front = seat === 0 ? 1 : -1;                 // sens de la normale de la face avant
+    var nx = clamp(B.x, x0, x1), ny = clamp(B.y, y0, y1);
+    var dx = B.x - nx, dy = B.y - ny, d2 = dx * dx + dy * dy;
+    if (d2 >= R * R) return false;
+    var onFace = dy === 0 && (dx * front > 0 || d2 === 0);   // le centre est en face de la raquette (ou dedans)
+    if (onFace) {
+      if (B.vx * front >= 0) return false;           // la balle s'éloigne déjà
+      var rel = clamp((B.y - py) / (PH / 2 + R), -1, 1);       // où sur la raquette : détermine l'angle de renvoi
+      st.speed = Math.min(VMAX, st.speed + 28);
+      B.vx = Math.cos(rel) * st.speed * front;
+      B.vy = Math.sin(rel) * st.speed;
+      B.x = front === 1 ? x1 + R : x0 - R;
+      return true;
+    }
+    var d = Math.sqrt(d2) || 1, ux = dx / d, uy = dy / d;      // arête ou coin : réflexion sur la normale réelle
+    var vn = B.vx * ux + B.vy * uy;
+    if (vn < 0) { B.vx -= 2 * vn * ux; B.vy -= 2 * vn * uy; }
+    B.x = nx + ux * R; B.y = ny + uy * R;            // séparation exacte, la balle ne reste jamais coincée
+    return true;
+  }
+  function move(st, dt) { // avance la balle d'un pas (murs haut/bas, raquettes)
+    var B = st.ball;
+    B.x += B.vx * dt; B.y += B.vy * dt;
+    if (B.y < R) { B.y = R + (R - B.y); B.vy = Math.abs(B.vy); if (B.y > H - R) B.y = R; }
+    else if (B.y > H - R) { B.y = H - R - (B.y - (H - R)); B.vy = -Math.abs(B.vy); if (B.y < R) B.y = H - R; }
+    paddleHit(st, 0); paddleHit(st, 1);
+  }
+  return { W: W, H: H, PH: PH, PW: PW, MARGIN: MARGIN, R: R, V0: V0, VMAX: VMAX, STEP: STEP, PSPEED: PSPEED, move: move };
 }
+const PG = createPong();
 
 function pongTick(g, dt) {
   const s = g.pong, B = s.ball;
-  if (s.pause > 0) {
-    s.pause -= dt;
-    if (s.pause <= 0) { // service
-      s.pause = 0;
-      const ang = (Math.random() - 0.5) * 0.8;
-      s.speed = PONG.V0;
-      B.vx = Math.cos(ang) * s.speed * (s.serveTo === 1 ? 1 : -1);
-      B.vy = Math.sin(ang) * s.speed;
+  // les raquettes rejoignent leur cible à vitesse bornée : elles ne « téléportent » pas à travers la balle
+  for (let i = 0; i < 2; i++) { const dy = s.targets[i] - s.paddles[i], m = PG.PSPEED * dt; s.paddles[i] += Math.abs(dy) <= m ? dy : Math.sign(dy) * m; }
+  s.acc = Math.min(0.25, (s.acc || 0) + dt);
+  while (s.acc >= PG.STEP) { // pas fixe : le résultat ne dépend plus des à-coups du serveur
+    s.acc -= PG.STEP;
+    if (s.pause > 0) {
+      s.pause -= PG.STEP;
+      if (s.pause <= 0) { // service
+        s.pause = 0;
+        const ang = (Math.random() - 0.5) * 0.8;
+        s.speed = PONG.V0;
+        B.vx = Math.cos(ang) * s.speed * (s.serveTo === 1 ? 1 : -1);
+        B.vy = Math.sin(ang) * s.speed;
+      }
+      continue;
     }
-    return;
-  }
-  B.x += B.vx * dt;
-  B.y += B.vy * dt;
-  if (B.y < PONG.R) { B.y = PONG.R; B.vy = Math.abs(B.vy); }
-  if (B.y > PONG.H - PONG.R) { B.y = PONG.H - PONG.R; B.vy = -Math.abs(B.vy); }
-
-  const leftEdge = PONG.MARGIN + PONG.PW, rightEdge = PONG.W - PONG.MARGIN - PONG.PW;
-  const reach = PONG.PH / 2 + PONG.R;
-  if (B.vx < 0 && B.x - PONG.R <= leftEdge && B.x + PONG.R >= PONG.MARGIN && Math.abs(B.y - s.paddles[0]) <= reach) pongBounce(s, 0);
-  else if (B.vx > 0 && B.x + PONG.R >= rightEdge && B.x - PONG.R <= PONG.W - PONG.MARGIN && Math.abs(B.y - s.paddles[1]) <= reach) pongBounce(s, 1);
-
-  const scorer = B.x < -PONG.R * 2 ? 1 : B.x > PONG.W + PONG.R * 2 ? 0 : -1;
-  if (scorer >= 0) {
-    s.score[scorer]++;
-    s.serveTo = 1 - scorer; // la balle part vers celui qui vient de perdre le point
-    B.x = PONG.W / 2; B.y = PONG.H / 2; B.vx = 0; B.vy = 0;
-    s.pause = 1.2;
-    if (s.score[scorer] >= PONG.WIN) finishGame(g, scorer, '');
-    else pushGame(g);
+    PG.move(s, PG.STEP);
+    const scorer = B.x < -PONG.R * 2 ? 1 : B.x > PONG.W + PONG.R * 2 ? 0 : -1;
+    if (scorer >= 0) {
+      s.score[scorer]++;
+      s.serveTo = 1 - scorer; // la balle part vers celui qui vient de perdre le point
+      B.x = PONG.W / 2; B.y = PONG.H / 2; B.vx = 0; B.vy = 0;
+      s.pause = 1.2;
+      if (s.score[scorer] >= PONG.WIN) finishGame(g, scorer, '');
+      else pushGame(g);
+      return;
+    }
   }
 }
 
@@ -387,7 +416,7 @@ function handleGame(action, data, who, sid) {
     if (game.type === 'pong') {
       const y = Number(data.y);
       if (!Number.isFinite(y)) return { code: 400 };
-      game.pong.paddles[seat] = Math.max(PONG.PH / 2, Math.min(PONG.H - PONG.PH / 2, y));
+      game.pong.targets[seat] = Math.max(PONG.PH / 2, Math.min(PONG.H - PONG.PH / 2, y));
       return { code: 204 };
     }
 
@@ -995,8 +1024,12 @@ function createFlappy() {
     for (var i = 0; i < s.pipes.length; i++) {
       var p = s.pipes[i], sx = p.x - s.dist;
       if (!p.passed && sx + PW / 2 < BX) { p.passed = true; s.score++; }
-      if (sx - R < BX && BX < sx + PW + R) {
-        if (hit(BX, s.y, sx, 0, PW, p.gap - GAP / 2) || hit(BX, s.y, sx, p.gap + GAP / 2, PW, GROUND - (p.gap + GAP / 2))) s.over = true;
+      // collision continue : on teste 4 positions intermédiaires du trajet de ce tick (jamais de traversée d'un coin de tuyau)
+      for (var k = 1; k <= 4 && !s.over; k++) {
+        var cy = s.py + (s.y - s.py) * k / 4, px = p.x - (s.pdist + (s.dist - s.pdist) * k / 4);
+        if (px - R < BX && BX < px + PW + R) {
+          if (hit(BX, cy, px, 0, PW, p.gap - GAP / 2) || hit(BX, cy, px, p.gap + GAP / 2, PW, GROUND - (p.gap + GAP / 2))) s.over = true;
+        }
       }
     }
     if (s.y + R >= GROUND) { s.y = GROUND - R; s.over = true; }
@@ -2392,6 +2425,10 @@ const server = http.createServer((req, res) => {
   }
 
   // Flappy Bird : même principe que BlockBlast (code partagé + partie rejouée par le serveur), plus les bytes (la monnaie) et la boutique
+  if (req.method === 'GET' && url === '/pong.js') {
+    res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
+    return res.end('window.PG=(' + createPong.toString() + ')();');
+  }
   if (req.method === 'GET' && url === '/flappy.js') {
     res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
     return res.end('window.FB=(' + createFlappy.toString() + ')();');
