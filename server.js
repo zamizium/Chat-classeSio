@@ -1920,7 +1920,7 @@ function cleanAuthor(data) {
 // les voitures et les missions sont décidés ici : impossible de se créditer depuis le navigateur.
 // La sauvegarde de chaque joueur est rangée dans sa fiche du classement (champ « al »).
 const AL = {
-  START: { cash: 500, bank: 1000, energy: 100, inv: { sandwich: 1, soda: 1 }, cars: [], outfit: 'bleu', job: null, workAt: 0, look: 0 },
+  START: { cash: 500, bank: 1000, energy: 100, inv: { sandwich: 1, soda: 1 }, cars: [], outfit: 'bleu', job: null, workAt: 0, look: 0, kos: 0, deaths: 0 },
   MAX_STACK: 20, MAX_SLOTS: 16, TICK_MS: 100, STALE_MS: 8000, GIVE_RANGE: 8, CITY: 150,
   ITEMS: {
     sandwich: { name: 'Sandwich', icon: '🥪', price: 15, energy: 25, shop: 'market' },
@@ -1987,12 +1987,131 @@ const DELIVERY_SPOTS = [ // trottoirs devant les immeubles (coordonnées du mond
   [-130, -130], [130, 130], [-130, 130], [130, -130],
 ];
 
+
+// ---------- combat entre joueurs : tout est décidé ici, le client ne peut qu'« essayer » un coup ----------
+const CB = {
+  HP: 100, HEAD: 1.8, KO_MS: 5000, PROT_MS: 4000, REGEN_AFTER: 8000,
+  PUNCH: { dmg: 9, reach: 2.2, cd: 340 }, KICK: { dmg: 14, reach: 2.7, cd: 600 },
+  GUN: { 1: { dmg: 16, cd: 150, range: 70, mag: 17, rel: 1300 }, 2: { dmg: 11, cd: 70, range: 110, mag: 30, rel: 1800 } },
+  SPAWNS: [[14, 14], [0, 170], [-70, 205], [70, 205], [10, -64], [-10, 64], [-92, -10], [92, 10], [-64, 10], [64, -10]],
+};
+let alBoxes = []; // murs de la ville : [x0, x1, z0, z1, hauteur], exportés depuis le monde du client
+try { alBoxes = JSON.parse(fs.readFileSync(path.join(__dirname, 'al', 'boxes.json'), 'utf8')); } catch { alBoxes = []; }
+function alRayBox(ox, oy, oz, dx, dy, dz, b, maxT) {
+  let t0 = 0, t1 = maxT;
+  const sl = (p, d, lo, hi) => { if (Math.abs(d) < 1e-9) return p >= lo && p <= hi; let a = (lo - p) / d, c = (hi - p) / d; if (a > c) { const t = a; a = c; c = t; } if (a > t0) t0 = a; if (c < t1) t1 = c; return t0 <= t1; };
+  return sl(ox, dx, b[0], b[1]) && sl(oy, dy, 0, b[4]) && sl(oz, dz, b[2], b[3]) ? t0 : Infinity;
+}
+function alWallDist(ox, oy, oz, dx, dy, dz, maxT) { // distance jusqu'au premier mur ou au sol
+  let best = maxT;
+  for (const b of alBoxes) { const t = alRayBox(ox, oy, oz, dx, dy, dz, b, best); if (t < best) best = t; }
+  if (dy < -1e-6) { const t = -oy / dy; if (t > 0 && t < best) best = t; }
+  return best;
+}
+function alRaySphere(ox, oy, oz, dx, dy, dz, cx, cy, cz, r) {
+  const x = ox - cx, y = oy - cy, z = oz - cz, b = x * dx + y * dy + z * dz, c = x * x + y * y + z * z - r * r, disc = b * b - c;
+  if (disc < 0) return Infinity; const t = -b - Math.sqrt(disc); return t >= 0 ? t : Infinity;
+}
+function alRayCyl(ox, oy, oz, dx, dy, dz, cx, cz, r, y0, y1) {
+  const a = dx * dx + dz * dz; if (a < 1e-9) return Infinity;
+  const fx = ox - cx, fz = oz - cz, b = fx * dx + fz * dz, c = fx * fx + fz * fz - r * r, disc = b * b - a * c;
+  if (disc < 0) return Infinity; const sq = Math.sqrt(disc);
+  for (const t of [(-b - sq) / a, (-b + sq) / a]) if (t >= 0) { const y = oy + dy * t; if (y >= y0 && y <= y1) return t; }
+  return Infinity;
+}
+const alCrouched = (p) => (p.emo % 10) === 8;
+function alVulnerable(p, now) { return !p.car && !(p.koUntil > now) && !(p.protUntil > now); }
+function alDamage(aCid, att, vCid, vic, dmg, kind, hs, dx, dz) {
+  const now = Date.now();
+  if (!alVulnerable(vic, now)) return false;
+  att.protUntil = 0; // attaquer met fin à la protection
+  vic.hp = Math.max(0, vic.hp - dmg); vic.lastHurt = now;
+  const ko = vic.hp <= 0;
+  if (ko) {
+    vic.koUntil = now + CB.KO_MS;
+    const ap = stats.get(aCid), vp = stats.get(vCid);
+    if (ap && ap.al && aCid !== vCid) ap.al.kos = (ap.al.kos || 0) + 1;
+    if (vp && vp.al) vp.al.deaths = (vp.al.deaths || 0) + 1;
+    saveStatsSoon();
+    alSend('chat', { id: alChatId++, sys: true, text: '🥊 ' + att.name + ' a mis KO ' + vic.name + '.' });
+  }
+  alSend('hit', { a: aCid, v: vCid, dmg, hp: Math.round(vic.hp), k: kind, hs: hs ? 1 : 0, ko: ko ? 1 : 0, dx: Math.round(dx * 100) / 100, dz: Math.round(dz * 100) / 100 });
+  return true;
+}
+function alRespawn(cid, p) {
+  const sp = CB.SPAWNS[Math.floor(Math.random() * CB.SPAWNS.length)];
+  p.hp = CB.HP; p.koUntil = 0; p.protUntil = Date.now() + CB.PROT_MS; p.x = sp[0]; p.z = sp[1]; p.y = 0; p.car = null; p.emo = 0;
+  alSend('resp', { cid, x: sp[0], z: sp[1] });
+}
+setInterval(() => { // réapparitions et régénération lente
+  const now = Date.now();
+  for (const [cid, p] of alPlayers) {
+    if (p.koUntil && now >= p.koUntil) alRespawn(cid, p);
+    else if (!(p.koUntil > now) && p.hp < CB.HP && now - (p.lastHurt || 0) > CB.REGEN_AFTER) p.hp = Math.min(CB.HP, p.hp + 0.5);
+  }
+}, 250);
+function alCombat(a, data, cid, live) {
+  const now = Date.now();
+  if (!live || live.hp === undefined) return { code: 204 };
+  if (live.koUntil > now || live.car) return { code: 204 };
+  if (a === 'hit') {
+    const C = data.k === 'kick' ? CB.KICK : CB.PUNCH, kind = data.k === 'kick' ? 'kick' : 'punch';
+    if (now - (live.atkAt || 0) < C.cd * 0.8) return { code: 204 };
+    live.atkAt = now; live.protUntil = 0;
+    const fx = Math.sin(live.yaw), fz = Math.cos(live.yaw);
+    let best = null, bd = C.reach + 0.8;
+    for (const [vCid, v] of alPlayers) {
+      if (vCid === cid || !alVulnerable(v, now) || now - v.at > AL.STALE_MS) continue;
+      const dx = v.x - live.x, dz = v.z - live.z, d = Math.hypot(dx, dz);
+      if (d > bd || Math.abs(v.y - live.y) > 1.6 || (dx * fx + dz * fz) / (d || 1) < 0.2) continue;
+      if (d > 0.3 && alWallDist(live.x, 1.2, live.z, dx / d, 0, dz / d, d) < d - 0.3) continue; // un mur entre vous
+      best = [vCid, v, dx, dz, d]; bd = d;
+    }
+    if (best) { const [vCid, v, dx, dz, d] = best; alDamage(cid, live, vCid, v, C.dmg, kind, false, dx / (d || 1), dz / (d || 1)); }
+    return { code: 204 };
+  }
+  if (a === 'reload') {
+    const G = CB.GUN[data.w]; if (!G) return { code: 204 };
+    live.ammo = live.ammo || {}; if ((live.ammo[data.w] ?? G.mag) < G.mag && !(live.relUntil > now)) { live.relUntil = now + G.rel; live.relW = data.w; }
+    return { code: 204 };
+  }
+  if (a === 'shoot') {
+    const w = Number(data.w), G = CB.GUN[w]; if (!G) return { code: 204 };
+    live.ammo = live.ammo || {};
+    if (live.relUntil && now >= live.relUntil) { live.ammo[live.relW] = CB.GUN[live.relW].mag; live.relUntil = 0; }
+    if (live.relUntil > now) return { code: 204 };
+    if (!live.ammo[w] && live.ammo[w] !== 0) live.ammo[w] = G.mag;
+    if (live.ammo[w] <= 0) { live.relUntil = now + G.rel; live.relW = w; return { code: 204 }; }
+    if (now - (live.shotAt || 0) < G.cd * 0.7) return { code: 204 };
+    live.shotAt = now; live.protUntil = 0; live.ammo[w]--;
+    let ox = Number(data.ox), oy = Number(data.oy), oz = Number(data.oz), dx = Number(data.dx), dy = Number(data.dy), dz = Number(data.dz);
+    if (![ox, oy, oz, dx, dy, dz].every(Number.isFinite)) return { code: 204 };
+    if (Math.hypot(ox - live.x, oz - live.z) > 4.5 || oy < 0.2 || oy > 6) { ox = live.x; oy = live.y + 1.5; oz = live.z; }
+    const l = Math.hypot(dx, dy, dz); if (l < 0.5) return { code: 204 }; dx /= l; dy /= l; dz /= l;
+    const wall = alWallDist(ox, oy, oz, dx, dy, dz, G.range);
+    let bt = wall, bv = null, hs = false;
+    for (const [vCid, v] of alPlayers) {
+      if (vCid === cid || now - v.at > AL.STALE_MS || v.car || v.koUntil > now) continue;
+      const cr = alCrouched(v), top = v.y + (cr ? 1.2 : 1.75);
+      const th = alRaySphere(ox, oy, oz, dx, dy, dz, v.x, v.y + (cr ? 1.1 : 1.6), v.z, 0.26);
+      const tb = alRayCyl(ox, oy, oz, dx, dy, dz, v.x, v.z, 0.42, v.y, top);
+      const t = Math.min(th, tb);
+      if (t < bt) { bt = t; bv = [vCid, v]; hs = th <= tb; }
+    }
+    if (bv) alDamage(cid, live, bv[0], bv[1], Math.round(G.dmg * (hs ? CB.HEAD : 1)), w === 2 ? 'ak' : 'glock', hs, dx, dz);
+    const r1 = (n) => Math.round(n * 10) / 10;
+    alSend('shot', { a: cid, w, ox: r1(ox), oy: r1(oy), oz: r1(oz), ex: r1(ox + dx * bt), ey: r1(oy + dy * bt), ez: r1(oz + dz * bt), h: bv ? 1 : 0 });
+    return { code: 204 };
+  }
+  return { code: 204 };
+}
+
 setInterval(() => { // instantané de la ville, 10 fois par seconde, seulement s'il y a du monde
   if (!alStreams.size) return;
   const now = Date.now(), list = [];
   for (const [cid, p] of alPlayers) {
     if (now - p.at > AL.STALE_MS) { alPlayers.delete(cid); continue; }
-    list.push([cid, p.name, Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10, Math.round(p.z * 10) / 10, Math.round(p.yaw * 100) / 100, Math.round(p.s * 10) / 10, p.car, p.outfit, p.look || 0, p.emo || 0]);
+    list.push([cid, p.name, Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10, Math.round(p.z * 10) / 10, Math.round(p.yaw * 100) / 100, Math.round(p.s * 10) / 10, p.car, p.outfit, p.look || 0, p.emo || 0, p.hp === undefined ? CB.HP : Math.round(p.hp), p.koUntil > now || p.hp <= 0 ? 1 : p.protUntil > now ? 2 : 0]);
   }
   alSend('snap', { t: now, p: list });
 }, AL.TICK_MS);
@@ -2017,20 +2136,34 @@ function handleAL(data) {
   const live = alPlayers.get(cid);
 
   if (a === 'join') {
-    alPlayers.set(cid, { name: id.name, x: 14, y: 0, z: 14, yaw: 0, s: 0, car: null, outfit: AL.OUTFITS[p.outfit] ? AL.OUTFITS[p.outfit].color : '#2f6fd0', at: Date.now() });
+    alPlayers.set(cid, { name: id.name, x: 14, y: 0, z: 14, yaw: 0, s: 0, car: null, outfit: AL.OUTFITS[p.outfit] ? AL.OUTFITS[p.outfit].color : '#2f6fd0', at: Date.now(), hp: CB.HP, koUntil: 0, protUntil: Date.now() + 3000, lastHurt: 0 });
     return ok({ catalog: { items: AL.ITEMS, outfits: AL.OUTFITS, cars: AL.CARS, motel: AL.MOTEL_PRICE, work: AL.WORK_PAY }, name: id.name, cid });
   }
   if (a === 'state') {
     const car = data.car && AL.CARS[data.car.m] ? { m: data.car.m, c: /^#[0-9a-f]{6}$/i.test(data.car.c) ? data.car.c : AL.CARS[data.car.m].color } : null;
     const outfit = AL.OUTFITS[p.outfit] ? AL.OUTFITS[p.outfit].color : '#2f6fd0';
     const prev = live || {};
-    alPlayers.set(cid, {
-      name: id.name, x: alNum(data.x, -200, 200), y: alNum(data.y, 0, 40), z: alNum(data.z, -200, 320),
-      yaw: alNum(data.yaw, -100, 100), s: alNum(data.s, -60, 60), car, outfit, look: Number.isInteger(p.look) ? p.look : 0, emo: Math.max(0, Math.min(39, Math.floor(Number(data.emo) || 0))), at: Date.now(),
-    });
+    const nowS = Date.now();
+    const nx = alNum(data.x, -200, 200), nz = alNum(data.z, -200, 320);
+    const np = {
+      name: id.name, x: nx, y: alNum(data.y, 0, 40), z: nz,
+      yaw: alNum(data.yaw, -100, 100), s: alNum(data.s, -60, 60), car, outfit, look: Number.isInteger(p.look) ? p.look : 0, emo: Math.max(0, Math.min(39, Math.floor(Number(data.emo) || 0))), at: nowS,
+      hp: prev.hp === undefined ? CB.HP : prev.hp, koUntil: prev.koUntil || 0, protUntil: prev.name ? (prev.protUntil || 0) : nowS + 3000, lastHurt: prev.lastHurt || 0,
+      atkAt: prev.atkAt || 0, shotAt: prev.shotAt || 0, ammo: prev.ammo, relUntil: prev.relUntil || 0, relW: prev.relW,
+    };
+    if (np.koUntil > nowS) { np.x = prev.x; np.z = prev.z; np.car = null; } // à terre : on ne bouge plus
+    alPlayers.set(cid, np);
+    if (np.car && Math.abs(np.s) > 7 && np.koUntil <= nowS) { // un véhicule lancé renverse les piétons
+      for (const [vCid, v] of alPlayers) {
+        if (vCid === cid || v.car || !alVulnerable(v, nowS) || nowS - (v.carHitAt || 0) < 800) continue;
+        const dx = v.x - np.x, dz = v.z - np.z, d = Math.hypot(dx, dz);
+        if (d < 2.0 && Math.abs(v.y - np.y) < 2) { v.carHitAt = nowS; alDamage(cid, np, vCid, v, Math.min(45, Math.round(Math.abs(np.s) * 1.3)), 'car', false, dx / (d || 1), dz / (d || 1)); }
+      }
+    }
     if (!prev.name) alSend('chat', { id: alChatId++, sys: true, text: id.name + ' est arrivé à Nova Bay.' });
     return { code: 204 };
   }
+  if (a === 'hit' || a === 'shoot' || a === 'reload') return alCombat(a, data, cid, live);
   if (a === 'look') { // apparence du personnage : un entier compact (peau, coiffure, couleurs…)
     const n = Number(data.look);
     if (!Number.isInteger(n) || n < 0 || n > 0x3fffff) return fail('Look invalide.');
@@ -2641,8 +2774,8 @@ const server = http.createServer((req, res) => {
   if (req.method === 'POST' && url === '/al') {
     readJson(req, res, (data) => {
       const act = String(data.action || '');
-      const gap = act === 'state' ? 50 : act === 'chat' ? 700 : 150;
-      if (tooFast(req, 'al' + (act === 'state' ? 's' : act === 'chat' ? 'c' : 'a'), gap, data.key)) { res.writeHead(429); return res.end(); }
+      const gap = act === 'state' ? 50 : act === 'chat' ? 700 : act === 'shoot' ? 55 : act === 'hit' ? 110 : 150;
+      if (tooFast(req, 'al' + (act === 'state' ? 's' : act === 'chat' ? 'c' : act === 'shoot' || act === 'hit' ? 'f' : 'a'), gap, data.key)) { res.writeHead(429); return res.end(); }
       const out = handleAL(data);
       if (out.code === 204) { res.writeHead(204); return res.end(); }
       res.writeHead(out.code, { 'Content-Type': 'application/json' });
