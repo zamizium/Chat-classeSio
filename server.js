@@ -2020,11 +2020,12 @@ function alRayCyl(ox, oy, oz, dx, dy, dz, cx, cz, r, y0, y1) {
   return Infinity;
 }
 const alCrouched = (p) => (p.emo % 10) === 8;
-function alVulnerable(p, now) { return !p.car && !(p.koUntil > now) && !(p.protUntil > now); }
+function alVulnerable(p, now) { return !p.car && !(p.koUntil > now) && !(p.protUntil > now) && !(p.dodgeUntil > now); }
 function alDamage(aCid, att, vCid, vic, dmg, kind, hs, dx, dz) {
   const now = Date.now();
   if (!alVulnerable(vic, now)) return false;
   att.protUntil = 0; // attaquer met fin à la protection
+  if (vic.bl && kind !== 'car') dmg = Math.max(1, Math.round(dmg * 0.4)); // garde levée : -60 % de dégâts
   vic.hp = Math.max(0, vic.hp - dmg); vic.lastHurt = now;
   const ko = vic.hp <= 0;
   if (ko) {
@@ -2111,7 +2112,7 @@ setInterval(() => { // instantané de la ville, 10 fois par seconde, seulement s
   const now = Date.now(), list = [];
   for (const [cid, p] of alPlayers) {
     if (now - p.at > AL.STALE_MS) { alPlayers.delete(cid); continue; }
-    list.push([cid, p.name, Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10, Math.round(p.z * 10) / 10, Math.round(p.yaw * 100) / 100, Math.round(p.s * 10) / 10, p.car, p.outfit, p.look || 0, p.emo || 0, p.hp === undefined ? CB.HP : Math.round(p.hp), p.koUntil > now || p.hp <= 0 ? 1 : p.protUntil > now ? 2 : 0]);
+    list.push([cid, p.name, Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10, Math.round(p.z * 10) / 10, Math.round(p.yaw * 100) / 100, Math.round(p.s * 10) / 10, p.car, p.outfit, p.look || 0, p.emo || 0, p.hp === undefined ? CB.HP : Math.round(p.hp), p.koUntil > now || p.hp <= 0 ? 1 : p.protUntil > now ? 2 : 0, p.bl ? 1 : 0]);
   }
   alSend('snap', { t: now, p: list });
 }, AL.TICK_MS);
@@ -2149,8 +2150,9 @@ function handleAL(data) {
       name: id.name, x: nx, y: alNum(data.y, 0, 40), z: nz,
       yaw: alNum(data.yaw, -100, 100), s: alNum(data.s, -60, 60), car, outfit, look: Number.isInteger(p.look) ? p.look : 0, emo: Math.max(0, Math.min(39, Math.floor(Number(data.emo) || 0))), at: nowS,
       hp: prev.hp === undefined ? CB.HP : prev.hp, koUntil: prev.koUntil || 0, protUntil: prev.name ? (prev.protUntil || 0) : nowS + 3000, lastHurt: prev.lastHurt || 0,
-      atkAt: prev.atkAt || 0, shotAt: prev.shotAt || 0, ammo: prev.ammo, relUntil: prev.relUntil || 0, relW: prev.relW,
+      atkAt: prev.atkAt || 0, shotAt: prev.shotAt || 0, dodgeUntil: prev.dodgeUntil || 0, dodgeAt: prev.dodgeAt || 0, bl: (data.bl && !car) ? 1 : 0, ammo: prev.ammo, relUntil: prev.relUntil || 0, relW: prev.relW,
     };
+    if (np.koUntil > nowS) np.bl = 0;
     if (np.koUntil > nowS) { np.x = prev.x; np.z = prev.z; np.car = null; } // à terre : on ne bouge plus
     alPlayers.set(cid, np);
     if (np.car && Math.abs(np.s) > 7 && np.koUntil <= nowS) { // un véhicule lancé renverse les piétons
@@ -2162,6 +2164,26 @@ function handleAL(data) {
     }
     if (!prev.name) alSend('chat', { id: alChatId++, sys: true, text: id.name + ' est arrivé à Nova Bay.' });
     return { code: 204 };
+  }
+  if (a === 'dodge') { // esquive : brève invulnérabilité, 1,4 s de récupération
+    if (!live || live.car || live.koUntil > Date.now()) return { code: 204 };
+    const t = Date.now(); if (t - (live.dodgeAt || 0) < 1300) return { code: 204 };
+    live.dodgeAt = t; live.dodgeUntil = t + 380; return { code: 204 };
+  }
+  if (a === 'binds') { // touches personnalisées du joueur, rangées dans son profil
+    if (data.set && typeof data.set === 'object' && !Array.isArray(data.set)) {
+      const out = {}; let n = 0;
+      for (const k of Object.keys(data.set)) {
+        if (!/^[a-z0-9_]{1,24}$/i.test(k) || ++n > 60) continue;
+        const v = data.set[k]; if (!Array.isArray(v)) continue;
+        const arr = v.slice(0, 3).map((x) => (typeof x === 'string' && /^[A-Za-z0-9]{0,20}$/.test(x) ? x : ''));
+        while (arr.length < 3) arr.push(''); out[k] = arr;
+      }
+      if (JSON.stringify(out).length > 2500) return fail('Trop de réglages.');
+      if (Object.keys(out).length) p.binds = out; else delete p.binds; saveStatsSoon();
+      return ok({ binds: p.binds || null });
+    }
+    return ok({ binds: p.binds || null });
   }
   if (a === 'hit' || a === 'shoot' || a === 'reload') return alCombat(a, data, cid, live);
   if (a === 'look') { // apparence du personnage : un entier compact (peau, coiffure, couleurs…)
