@@ -1992,7 +1992,7 @@ function handleAL(data) {
     const prev = live || {};
     alPlayers.set(cid, {
       name: id.name, x: alNum(data.x, -200, 200), y: alNum(data.y, 0, 40), z: alNum(data.z, -200, 320),
-      yaw: alNum(data.yaw, -100, 100), s: alNum(data.s, -60, 60), car, outfit, look: Number.isInteger(p.look) ? p.look : 0, emo: Math.max(0, Math.min(5, Math.floor(Number(data.emo) || 0))), at: Date.now(),
+      yaw: alNum(data.yaw, -100, 100), s: alNum(data.s, -60, 60), car, outfit, look: Number.isInteger(p.look) ? p.look : 0, emo: Math.max(0, Math.min(9, Math.floor(Number(data.emo) || 0))), at: Date.now(),
     });
     if (!prev.name) alSend('chat', { id: alChatId++, sys: true, text: id.name + ' est arrivé à Nova Bay.' });
     return { code: 204 };
