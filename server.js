@@ -1947,6 +1947,12 @@ const AL = {
     berline: { name: 'Berline Prestige', price: 9500, speed: 38, color: '#1f2430' },
     moto: { name: 'Moto Falco', price: 4200, speed: 42, color: '#d9342b' },
     sport: { name: 'Sportive Vortex', price: 24000, speed: 48, color: '#d9342b' },
+    // véhicules 3D détaillés (modèles glTF servis depuis al/models/)
+    scooter: { name: 'Scooter Urbano 125', price: 2600, speed: 26, color: '#c9ced6', kind: 'bike' },
+    cross: { name: 'Moto-cross Dune 250', price: 7800, speed: 40, color: '#f26a10', kind: 'bike' },
+    cruiser: { name: 'Cruiser Liberty', price: 12800, speed: 40, color: '#161616', kind: 'bike' },
+    sportbike: { name: 'Moto Strada RR', price: 16500, speed: 58, color: '#1f5fd1', kind: 'bike' },
+    jet: { name: 'Chasseur F-90 Talon', price: 120000, speed: 104, color: '#8a9db3', kind: 'jet' },
   },
   WORK_PAY: 90, WORK_COOLDOWN: 45000, MOTEL_PRICE: 60,
 };
@@ -2145,10 +2151,11 @@ function handleAL(data) {
     const outfit = AL.OUTFITS[p.outfit] ? AL.OUTFITS[p.outfit].color : '#2f6fd0';
     const prev = live || {};
     const nowS = Date.now();
-    const nx = alNum(data.x, -540, 540), nz = alNum(data.z, -540, 320);
+    const air = car && AL.CARS[car.m].kind === 'jet'; // l'avion vole plus haut, plus vite et un peu au-delà de la ville
+    const nx = alNum(data.x, air ? -600 : -540, air ? 600 : 540), nz = alNum(data.z, air ? -600 : -540, air ? 680 : 320);
     const np = {
-      name: id.name, x: nx, y: alNum(data.y, 0, 40), z: nz,
-      yaw: alNum(data.yaw, -100, 100), s: alNum(data.s, -60, 60), car, outfit, look: Number.isInteger(p.look) ? p.look : 0, emo: Math.max(0, Math.min(39, Math.floor(Number(data.emo) || 0))), at: nowS,
+      name: id.name, x: nx, y: alNum(data.y, 0, air ? 300 : 40), z: nz,
+      yaw: alNum(data.yaw, -100, 100), s: alNum(data.s, air ? -120 : -60, air ? 120 : 60), car, outfit, look: Number.isInteger(p.look) ? p.look : 0, emo: Math.max(0, Math.min(39, Math.floor(Number(data.emo) || 0))), at: nowS,
       hp: prev.hp === undefined ? CB.HP : prev.hp, koUntil: prev.koUntil || 0, protUntil: prev.name ? (prev.protUntil || 0) : nowS + 3000, lastHurt: prev.lastHurt || 0,
       atkAt: prev.atkAt || 0, shotAt: prev.shotAt || 0, dodgeUntil: prev.dodgeUntil || 0, dodgeAt: prev.dodgeAt || 0, bl: (data.bl && !car) ? 1 : 0, ammo: prev.ammo, relUntil: prev.relUntil || 0, relW: prev.relW,
     };
@@ -2777,6 +2784,16 @@ const server = http.createServer((req, res) => {
   }
 
   // American Life : flux temps réel de la ville (positions publiques, pas de secret dedans)
+  const modelMatch = req.method === 'GET' && /^\/al\/models\/([a-z0-9_-]+)\.glb$/.exec(url); // modèles 3D des véhicules (liste blanche de noms)
+  if (modelMatch) {
+    const fp = path.join(__dirname, 'al', 'models', modelMatch[1] + '.glb');
+    fs.stat(fp, (err, st) => {
+      if (err || !st.isFile()) { res.writeHead(404); return res.end('Modèle introuvable'); }
+      res.writeHead(200, { 'Content-Type': 'model/gltf-binary', 'Content-Length': st.size, 'Cache-Control': 'public, max-age=86400' });
+      fs.createReadStream(fp).pipe(res);
+    });
+    return;
+  }
   if (req.method === 'GET' && url === '/al/stream') {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
     res.write('retry: 2000\n\n');
