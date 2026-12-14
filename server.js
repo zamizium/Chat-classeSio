@@ -1912,6 +1912,7 @@ const AL = {
     citadine: { name: 'Citadine Bolt', price: 1800, speed: 30, color: '#3a7bd5' },
     pickup: { name: 'Pick-up Ranger', price: 5200, speed: 33, color: '#8a5a32' },
     berline: { name: 'Berline Prestige', price: 9500, speed: 38, color: '#1f2430' },
+    moto: { name: 'Moto Falco', price: 4200, speed: 42, color: '#d9342b' },
     sport: { name: 'Sportive Vortex', price: 24000, speed: 48, color: '#d9342b' },
   },
   WORK_PAY: 90, WORK_COOLDOWN: 45000, MOTEL_PRICE: 60,
@@ -1992,7 +1993,7 @@ function handleAL(data) {
     const prev = live || {};
     alPlayers.set(cid, {
       name: id.name, x: alNum(data.x, -200, 200), y: alNum(data.y, 0, 40), z: alNum(data.z, -200, 320),
-      yaw: alNum(data.yaw, -100, 100), s: alNum(data.s, -60, 60), car, outfit, look: Number.isInteger(p.look) ? p.look : 0, emo: Math.max(0, Math.min(9, Math.floor(Number(data.emo) || 0))), at: Date.now(),
+      yaw: alNum(data.yaw, -100, 100), s: alNum(data.s, -60, 60), car, outfit, look: Number.isInteger(p.look) ? p.look : 0, emo: Math.max(0, Math.min(39, Math.floor(Number(data.emo) || 0))), at: Date.now(),
     });
     if (!prev.name) alSend('chat', { id: alChatId++, sys: true, text: id.name + ' est arrivé à Nova Bay.' });
     return { code: 204 };
