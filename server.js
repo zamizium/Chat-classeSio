@@ -1882,6 +1882,260 @@ function cleanAuthor(data) {
   };
 }
 
+// ---------- American Life · Nova Bay : ville partagée en temps réel ----------
+// Les positions viennent des joueurs (affichage seulement). L'argent, l'inventaire, les achats,
+// les voitures et les missions sont décidés ici : impossible de se créditer depuis le navigateur.
+// La sauvegarde de chaque joueur est rangée dans sa fiche du classement (champ « al »).
+const AL = {
+  START: { cash: 500, bank: 1000, energy: 100, inv: { sandwich: 1, soda: 1 }, cars: [], outfit: 'bleu', job: null, workAt: 0, look: 0 },
+  MAX_STACK: 20, MAX_SLOTS: 16, TICK_MS: 100, STALE_MS: 8000, GIVE_RANGE: 8, CITY: 150,
+  ITEMS: {
+    sandwich: { name: 'Sandwich', icon: '🥪', price: 15, energy: 25, shop: 'market' },
+    soda: { name: 'Soda', icon: '🥤', price: 6, energy: 10, shop: 'market' },
+    cafe: { name: 'Café', icon: '☕', price: 4, energy: 8, shop: 'market' },
+    burger: { name: 'Burger', icon: '🍔', price: 22, energy: 40, shop: 'market' },
+    pizza: { name: 'Pizza', icon: '🍕', price: 30, energy: 55, shop: 'market' },
+    fleurs: { name: 'Bouquet de fleurs', icon: '💐', price: 40, energy: 0, shop: 'market' },
+    lunettes: { name: 'Lunettes de soleil', icon: '🕶️', price: 120, energy: 0, shop: 'mode' },
+    casquette: { name: 'Casquette', icon: '🧢', price: 60, energy: 0, shop: 'mode' },
+    montre: { name: 'Montre de luxe', icon: '⌚', price: 2500, energy: 0, shop: 'mode' },
+  },
+  OUTFITS: {
+    bleu: { name: 'T-shirt bleu', color: '#2f6fd0', price: 0 },
+    rouge: { name: 'Sweat rouge', color: '#c8333b', price: 80 },
+    vert: { name: 'Veste verte', color: '#2f9a5b', price: 120 },
+    noir: { name: 'Costume noir', color: '#1d2027', price: 450 },
+    blanc: { name: 'Chemise blanche', color: '#e9edf2', price: 150 },
+    or: { name: 'Veste dorée', color: '#d4a73c', price: 1500 },
+  },
+  CARS: {
+    citadine: { name: 'Citadine Bolt', price: 1800, speed: 30, color: '#3a7bd5' },
+    pickup: { name: 'Pick-up Ranger', price: 5200, speed: 33, color: '#8a5a32' },
+    berline: { name: 'Berline Prestige', price: 9500, speed: 38, color: '#1f2430' },
+    sport: { name: 'Sportive Vortex', price: 24000, speed: 48, color: '#d9342b' },
+  },
+  WORK_PAY: 90, WORK_COOLDOWN: 45000, MOTEL_PRICE: 60,
+};
+const alPlayers = new Map(); // cid -> { name, x, y, z, yaw, s, car, outfit, at }
+const alStreams = new Set();
+let alChatId = 1;
+
+function alProfile(cid, name) {
+  const e = walletOf(statEntry(cid, name));
+  if (!e.al || typeof e.al !== 'object') { e.al = JSON.parse(JSON.stringify(AL.START)); saveStatsSoon(); }
+  const p = e.al;
+  for (const [k, v] of Object.entries(AL.START)) if (p[k] === undefined) p[k] = JSON.parse(JSON.stringify(v));
+  return p;
+}
+const alView = (p) => ({ cash: p.cash, bank: p.bank, energy: Math.round(p.energy), inv: p.inv, cars: p.cars, outfit: p.outfit, owned: Array.isArray(p.owned) ? p.owned : ['bleu'], job: p.job ? { x: p.job.x, z: p.job.z, reward: p.job.reward, deadline: p.job.deadline, kind: p.job.kind || 'colis' } : null, look: Number.isInteger(p.look) ? p.look : 0 });
+const alSlots = (inv) => Object.values(inv).filter((n) => n > 0).length;
+function alAddItem(p, id, n) {
+  const have = p.inv[id] || 0;
+  if (!have && alSlots(p.inv) >= AL.MAX_SLOTS) return 'Ton inventaire est plein.';
+  if (have + n > AL.MAX_STACK) return 'Tu ne peux pas porter plus de ' + AL.MAX_STACK + ' ' + AL.ITEMS[id].name.toLowerCase() + '.';
+  p.inv[id] = have + n;
+  return '';
+}
+function alSend(event, data) {
+  const payload = 'event: ' + event + '\ndata: ' + JSON.stringify(data) + '\n\n';
+  for (const res of alStreams) res.write(payload);
+}
+function alSendTo(cid, event, data) {
+  const payload = 'event: ' + event + '\ndata: ' + JSON.stringify(data) + '\n\n';
+  for (const res of alStreams) if (res.alCid === cid) res.write(payload);
+}
+const alNum = (v, min, max) => (Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : 0);
+const TAXI_SPOTS = [ // courses de taxi : plage, jetée, grande roue, carrefours
+  [0, 205], [-40, 290], [52, 238], [-70, 205], [70, 205], [0, 170], [-120, 10], [120, -10], [10, -120], [-10, 120], [-130, -130], [130, 130],
+];
+const DELIVERY_SPOTS = [ // trottoirs devant les immeubles (coordonnées du monde)
+  [-120, 10], [-92, -10], [-64, 10], [64, -10], [92, 10], [120, -10], [10, -120], [-10, -92], [10, -64], [-10, 64], [10, 92], [-10, 120],
+  [-130, -130], [130, 130], [-130, 130], [130, -130],
+];
+
+setInterval(() => { // instantané de la ville, 10 fois par seconde, seulement s'il y a du monde
+  if (!alStreams.size) return;
+  const now = Date.now(), list = [];
+  for (const [cid, p] of alPlayers) {
+    if (now - p.at > AL.STALE_MS) { alPlayers.delete(cid); continue; }
+    list.push([cid, p.name, Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10, Math.round(p.z * 10) / 10, Math.round(p.yaw * 100) / 100, Math.round(p.s * 10) / 10, p.car, p.outfit, p.look || 0, p.emo || 0]);
+  }
+  alSend('snap', { t: now, p: list });
+}, AL.TICK_MS);
+setInterval(() => { // l'énergie baisse doucement pendant qu'on joue (1 point toutes les 40 s)
+  const now = Date.now();
+  for (const [cid, p] of alPlayers) {
+    if (now - p.at > AL.STALE_MS) continue;
+    const e = stats.get(cid);
+    if (e && e.al && e.al.energy > 0) { e.al.energy = Math.max(0, e.al.energy - 1); saveStatsSoon(); }
+  }
+}, 40000);
+
+function handleAL(data) {
+  const cid = String(data.cid || '');
+  const id = identities.get(cid);
+  if (!id || id.key !== String(data.key || '')) return { code: 403, body: { error: 'Identité inconnue, recharge la page.' } };
+  const p = alProfile(cid, id.name);
+  const ok = (extra = {}) => ({ code: 200, body: { ...extra, me: alView(p) } });
+  const fail = (error) => ({ code: 400, body: { error, me: alView(p) } });
+  const done = (msg, extra) => { saveStatsSoon(); return ok({ msg, ...extra }); };
+  const a = String(data.action || '');
+  const live = alPlayers.get(cid);
+
+  if (a === 'join') {
+    alPlayers.set(cid, { name: id.name, x: 14, y: 0, z: 14, yaw: 0, s: 0, car: null, outfit: AL.OUTFITS[p.outfit] ? AL.OUTFITS[p.outfit].color : '#2f6fd0', at: Date.now() });
+    return ok({ catalog: { items: AL.ITEMS, outfits: AL.OUTFITS, cars: AL.CARS, motel: AL.MOTEL_PRICE, work: AL.WORK_PAY }, name: id.name, cid });
+  }
+  if (a === 'state') {
+    const car = data.car && AL.CARS[data.car.m] ? { m: data.car.m, c: /^#[0-9a-f]{6}$/i.test(data.car.c) ? data.car.c : AL.CARS[data.car.m].color } : null;
+    const outfit = AL.OUTFITS[p.outfit] ? AL.OUTFITS[p.outfit].color : '#2f6fd0';
+    const prev = live || {};
+    alPlayers.set(cid, {
+      name: id.name, x: alNum(data.x, -200, 200), y: alNum(data.y, 0, 40), z: alNum(data.z, -200, 320),
+      yaw: alNum(data.yaw, -100, 100), s: alNum(data.s, -60, 60), car, outfit, look: Number.isInteger(p.look) ? p.look : 0, emo: Math.max(0, Math.min(5, Math.floor(Number(data.emo) || 0))), at: Date.now(),
+    });
+    if (!prev.name) alSend('chat', { id: alChatId++, sys: true, text: id.name + ' est arrivé à Nova Bay.' });
+    return { code: 204 };
+  }
+  if (a === 'look') { // apparence du personnage : un entier compact (peau, coiffure, couleurs…)
+    const n = Number(data.look);
+    if (!Number.isInteger(n) || n < 0 || n > 0x3fffff) return fail('Look invalide.');
+    p.look = n; if (live) live.look = n; saveStatsSoon();
+    return ok();
+  }
+  if (a === 'leave') { alPlayers.delete(cid); return { code: 204 }; }
+  if (a === 'chat') {
+    const text = String(data.text || '').replace(/[\u0000-\u001f\u007f‪-‮⁦-⁩]/g, '').trim().slice(0, 140);
+    if (!text) return fail('Message vide.');
+    alSend('chat', { id: alChatId++, cid, name: id.name, text });
+    return { code: 204 };
+  }
+  if (a === 'buy') {
+    const item = AL.ITEMS[data.item], n = Number.isInteger(data.n) ? data.n : 1;
+    if (!item || n < 1 || n > AL.MAX_STACK) return fail('Article inconnu.');
+    const cost = item.price * n;
+    if (p.cash < cost) return fail('Pas assez de liquide (' + cost + ' $). Passe à la banque.');
+    const err = alAddItem(p, data.item, n);
+    if (err) return fail(err);
+    p.cash -= cost;
+    return done('Acheté : ' + item.icon + ' ' + item.name + (n > 1 ? ' ×' + n : '') + ' (−' + cost + ' $)');
+  }
+  if (a === 'use') {
+    const item = AL.ITEMS[data.item];
+    if (!item || !(p.inv[data.item] > 0)) return fail('Tu n’as pas cet objet.');
+    if (!item.energy) return fail('Cet objet ne se consomme pas. Tu peux l’offrir à quelqu’un !');
+    if (p.energy >= 100) return fail('Tu n’as pas faim.');
+    p.inv[data.item]--;
+    if (!p.inv[data.item]) delete p.inv[data.item];
+    p.energy = Math.min(100, p.energy + item.energy);
+    return done(item.icon + ' Miam ! +' + item.energy + ' énergie');
+  }
+  if (a === 'drop') {
+    if (!(p.inv[data.item] > 0)) return fail('Tu n’as pas cet objet.');
+    p.inv[data.item]--;
+    if (!p.inv[data.item]) delete p.inv[data.item];
+    return done('Objet jeté.');
+  }
+  if (a === 'give') { // donner de l'argent ou un objet à un joueur juste à côté
+    const to = String(data.to || '');
+    const other = alPlayers.get(to), meNow = alPlayers.get(cid);
+    if (!other || !meNow || to === cid) return fail('Cette personne n’est pas dans la ville.');
+    if (Math.hypot(other.x - meNow.x, other.z - meNow.z) > AL.GIVE_RANGE) return fail('Approche-toi de ' + other.name + ' pour lui donner quelque chose.');
+    const target = alProfile(to, other.name);
+    if (data.item) {
+      const item = AL.ITEMS[data.item];
+      if (!item || !(p.inv[data.item] > 0)) return fail('Tu n’as pas cet objet.');
+      const err = alAddItem(target, data.item, 1);
+      if (err) return fail(other.name + ' ne peut pas le prendre : ' + err.toLowerCase());
+      p.inv[data.item]--;
+      if (!p.inv[data.item]) delete p.inv[data.item];
+      alSendTo(to, 'gift', { from: id.name, text: id.name + ' t’a offert ' + item.icon + ' ' + item.name, me: alView(target) });
+      return done('Tu as offert ' + item.icon + ' ' + item.name + ' à ' + other.name);
+    }
+    const amount = data.amount;
+    if (!Number.isInteger(amount) || amount < 1 || amount > 1e7) return fail('Montant invalide.');
+    if (p.cash < amount) return fail('Pas assez de liquide.');
+    p.cash -= amount;
+    target.cash += amount;
+    alSendTo(to, 'gift', { from: id.name, text: id.name + ' t’a donné ' + amount + ' $', me: alView(target) });
+    return done('Tu as donné ' + amount + ' $ à ' + other.name);
+  }
+  if (a === 'bank') {
+    const amount = data.amount;
+    if (!Number.isInteger(amount) || amount < 1 || amount > 1e9) return fail('Montant invalide.');
+    if (data.op === 'deposit') {
+      if (p.cash < amount) return fail('Tu n’as pas autant de liquide.');
+      p.cash -= amount; p.bank += amount;
+      return done('Dépôt de ' + amount + ' $ effectué.');
+    }
+    if (data.op === 'withdraw') {
+      if (p.bank < amount) return fail('Solde insuffisant.');
+      p.bank -= amount; p.cash += amount;
+      return done('Retrait de ' + amount + ' $ effectué.');
+    }
+    return fail('Opération inconnue.');
+  }
+  if (a === 'work') {
+    const wait = p.workAt + AL.WORK_COOLDOWN - Date.now();
+    if (wait > 0) return fail('Reviens dans ' + Math.ceil(wait / 1000) + ' s pour un nouveau service.');
+    if (p.energy < 10) return fail('Trop fatigué pour travailler. Mange quelque chose !');
+    p.workAt = Date.now(); p.energy -= 10; p.bank += AL.WORK_PAY;
+    return done('Service terminé : +' + AL.WORK_PAY + ' $ sur ton compte.');
+  }
+  if (a === 'job_start') { // livraison de colis, ou course de taxi (au volant d'une voiture)
+    if (p.job) return fail('Tu as déjà une mission en cours.');
+    if (!meNowOk(live)) return fail('Entre dans la ville d’abord.');
+    const taxi = data.kind === 'taxi';
+    if (taxi && !live.car) return fail('Pour faire le taxi, monte dans une voiture.');
+    const spots = (taxi ? TAXI_SPOTS : DELIVERY_SPOTS).filter(([x, z]) => Math.hypot(x - live.x, z - live.z) > 70);
+    if (!spots.length) return fail('Aucune mission disponible ici, déplace-toi.');
+    const [tx, tz] = spots[crypto.randomInt(spots.length)];
+    const dist = Math.hypot(tx - live.x, tz - live.z);
+    const reward = taxi ? Math.round(80 + dist * 1.6) : Math.round(60 + dist * 1.1);
+    p.job = { x: tx, z: tz, reward, kind: taxi ? 'taxi' : 'colis', startedAt: Date.now(), minMs: Math.round((dist / 55) * 1000), deadline: Date.now() + 180000 };
+    return done(taxi ? '🚕 Client à bord ! Dépose-le au point jaune (' + reward + ' $).' : '📦 Colis chargé ! Livre-le au point jaune sur la carte (' + reward + ' $).');
+  }
+  if (a === 'job_done') {
+    const j = p.job;
+    if (!j) return fail('Aucune livraison en cours.');
+    if (Date.now() > j.deadline) { p.job = null; return done('⏱️ Trop tard, le client a annulé la livraison.'); }
+    if (!meNowOk(live) || Math.hypot(live.x - j.x, live.z - j.z) > 9) return fail('Tu n’es pas encore au point de livraison.');
+    if (Date.now() - j.startedAt < j.minMs) return fail('Hmm, tu es arrivé bien trop vite…');
+    p.job = null; p.cash += j.reward;
+    return done('✅ Livraison réussie : +' + j.reward + ' $ !');
+  }
+  if (a === 'job_cancel') { p.job = null; return done('Livraison abandonnée.'); }
+  if (a === 'sleep') {
+    if (p.cash < AL.MOTEL_PRICE) return fail('Pas assez de liquide (' + AL.MOTEL_PRICE + ' $).');
+    p.cash -= AL.MOTEL_PRICE; p.energy = 100;
+    return done('😴 Bien dormi ! Énergie au maximum.');
+  }
+  if (a === 'outfit') {
+    const o = AL.OUTFITS[data.outfit];
+    if (!o) return fail('Tenue inconnue.');
+    p.owned = Array.isArray(p.owned) ? p.owned : ['bleu'];
+    if (!p.owned.includes(data.outfit)) {
+      if (p.cash < o.price) return fail('Pas assez de liquide (' + o.price + ' $).');
+      p.cash -= o.price; p.owned.push(data.outfit);
+    }
+    p.outfit = data.outfit;
+    if (live) live.outfit = o.color;
+    return done('👕 Tu portes maintenant : ' + o.name);
+  }
+  if (a === 'buycar') {
+    const c = AL.CARS[data.car];
+    if (!c) return fail('Modèle inconnu.');
+    if (p.cars.includes(data.car)) return fail('Tu as déjà ce modèle. Va le chercher au garage.');
+    const total = p.cash + p.bank;
+    if (total < c.price) return fail('Il te manque ' + (c.price - total) + ' $.');
+    const fromCash = Math.min(p.cash, c.price);
+    p.cash -= fromCash; p.bank -= c.price - fromCash; p.cars.push(data.car);
+    return done('🚗 Félicitations ! La ' + c.name + ' est à toi. Elle t’attend au garage.');
+  }
+  return fail('Action inconnue.');
+}
+const meNowOk = (live) => !!live && Date.now() - live.at < AL.STALE_MS;
+
 // derrière Render, l'IP du visiteur est dans X-Forwarded-For (sinon tout le monde aurait la même)
 function clientIp(req) {
   const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
@@ -2329,6 +2583,36 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // American Life : flux temps réel de la ville (positions publiques, pas de secret dedans)
+  if (req.method === 'GET' && url === '/al/stream') {
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
+    res.write('retry: 2000\n\n');
+    const c = new URL(req.url, 'http://x').searchParams.get('cid') || '';
+    res.alCid = /^[a-z0-9]{6,40}$/.test(c) ? c : '';
+    alStreams.add(res);
+    req.on('close', () => {
+      alStreams.delete(res);
+      if (res.alCid && ![...alStreams].some((r) => r.alCid === res.alCid) && alPlayers.has(res.alCid)) {
+        const name = alPlayers.get(res.alCid).name;
+        alPlayers.delete(res.alCid);
+        alSend('chat', { id: alChatId++, sys: true, text: name + ' a quitté la ville.' });
+      }
+    });
+    return;
+  }
+  if (req.method === 'POST' && url === '/al') {
+    readJson(req, res, (data) => {
+      const act = String(data.action || '');
+      const gap = act === 'state' ? 50 : act === 'chat' ? 700 : 150;
+      if (tooFast(req, 'al' + (act === 'state' ? 's' : act === 'chat' ? 'c' : 'a'), gap, data.key)) { res.writeHead(429); return res.end(); }
+      const out = handleAL(data);
+      if (out.code === 204) { res.writeHead(204); return res.end(); }
+      res.writeHead(out.code, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(out.body));
+    });
+    return;
+  }
+
   // renommer le chat pour tout le monde (avec le code si ADMIN_CODE est défini)
   if (req.method === 'POST' && url === '/chatname') {
     readJson(req, res, (data) => {
@@ -2375,7 +2659,7 @@ const server = http.createServer((req, res) => {
   res.end();
 });
 
-setInterval(() => { for (const res of clients) res.write(': ping\n\n'); }, 25000);
+setInterval(() => { for (const res of clients) res.write(': ping\n\n'); for (const res of alStreams) res.write(': ping\n\n'); }, 25000);
 
 // on charge la sauvegarde AVANT d'accepter les joueurs ; en cas d'échec on s'arrête, pour ne jamais l'écraser avec du vide
 loadOnline().then(() => server.listen(PORT, '0.0.0.0', () => {
