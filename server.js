@@ -2788,6 +2788,16 @@ const server = http.createServer((req, res) => {
   }
 
   // American Life : flux temps réel de la ville (positions publiques, pas de secret dedans)
+  const texMatch = req.method === 'GET' && /^\/al\/tex\/([a-z0-9_-]+)\.jpg$/.exec(url); // textures PBR du jeu (CC0, liste blanche de noms)
+  if (texMatch) {
+    const fp = path.join(__dirname, 'al', 'tex', texMatch[1] + '.jpg');
+    fs.stat(fp, (err, st) => {
+      if (err || !st.isFile()) { res.writeHead(404); return res.end('Texture introuvable'); }
+      res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': st.size, 'Cache-Control': 'public, max-age=86400' });
+      fs.createReadStream(fp).pipe(res);
+    });
+    return;
+  }
   const modelMatch = req.method === 'GET' && /^\/al\/models\/([a-z0-9_-]+)\.glb$/.exec(url); // modèles 3D des véhicules (liste blanche de noms)
   if (modelMatch) {
     const fp = path.join(__dirname, 'al', 'models', modelMatch[1] + '.glb');

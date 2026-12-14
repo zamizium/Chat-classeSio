@@ -1,0 +1,4 @@
+﻿Textures : Poly Haven (https://polyhaven.com), licence CC0 (domaine public).
+asph=asphalt_02, pave=concrete_pavement, grass=leafy_grass, tile=clay_roof_tiles_02, slate=roof_slates_03,
+brick=red_brick, plaster=white_plaster_02, wood=wood_planks, concrete=concrete_wall_003.
+Redimensionnées en 512 px. Suffixes : _c couleur, _n normale (OpenGL), _r rugosité.
