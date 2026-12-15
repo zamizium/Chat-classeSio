@@ -830,6 +830,8 @@ function pushWallet(cid) { // met à jour le solde affiché sur toutes les pages
   const e = stats.get(cid);
   if (e) for (const [sid, c] of users) if (c === cid) writeSid(sid, 'wallet', { coins: e.coins });
 }
+const ADMIN_BALANCE = 1000000000; // solde affiché en mode admin
+const inAdmin = (cid) => { const x = stats.get(cid); return !!(x && x.adm); }; // mode admin : le vrai solde est rangé dans x.adm.real
 function addBytes(cid, name, n) {
   const e = walletOf(statEntry(cid, name));
   e.coins += n;
@@ -857,7 +859,7 @@ function recordResult(g) {
   if (Date.now() - g.startedAt < 6000) return; // parties « éclair » ignorées (anti-triche)
   // seuls comptent les joueurs dont l'identité a été vérifiée (clé secrète liée à leur cid)
   const verified = g.players.map((p) => { const id = identities.get(p.cid); return !!id && id.key === p.key; });
-  const bump = (seat, kind) => { if (verified[seat]) { const e = statEntry(g.players[seat].cid, g.players[seat].name); e[kind][g.type] = (e[kind][g.type] || 0) + 1; } };
+  const bump = (seat, kind) => { if (verified[seat] && !inAdmin(g.players[seat].cid)) { const e = statEntry(g.players[seat].cid, g.players[seat].name); e[kind][g.type] = (e[kind][g.type] || 0) + 1; } };
   if (g.winner === 'draw') { bump(0, 'd'); bump(1, 'd'); }
   else { bump(g.winner, 'w'); bump(1 - g.winner, 'l'); }
   payGame(g, verified);
@@ -970,7 +972,7 @@ function handleBlockBlast(data) {
     bbRuns.delete(String(data.run));
     const earned = Math.min(100, Math.floor(state.score / 3)); // 1 byte pour 3 points, 100 maximum par partie
     const e = addBytes(cid, id.name, earned);
-    if (state.score > e.bb) { e.bb = state.score; saveStatsSoon(); broadcast('leaderboard', leaderboardView()); }
+    if (!inAdmin(cid) && state.score > e.bb) { e.bb = state.score; saveStatsSoon(); broadcast('leaderboard', leaderboardView()); }
     const rank = [...stats.values()].filter((x) => x.bb > e.bb).length + 1;
     return { code: 200, body: { score: state.score, best: e.bb, rank, earned, coins: e.coins } };
   }
@@ -1107,7 +1109,7 @@ function handleFlappy(data) {
     const mult = flappyMult(e.skin);                  // multiplicateur du skin équipé
     const earned = Math.round(state.score * mult);    // 1 byte par tuyau passé, multiplié par le skin
     e.coins += earned;
-    if (state.score > e.fb) { e.fb = state.score; broadcast('leaderboard', leaderboardView()); }
+    if (!inAdmin(cid) && state.score > e.fb) { e.fb = state.score; broadcast('leaderboard', leaderboardView()); }
     saveStatsSoon();
     pushWallet(cid);
     const rank = [...stats.values()].filter((x) => (x.fb || 0) > e.fb).length + 1;
@@ -1208,7 +1210,7 @@ function handleCasino(data) {
   };
 
   if (data.action === 'ranking') {
-    const ranking = [...stats].map(([c, x]) => ({ me: c === cid, name: x.name, coins: x.coins || 0 })).sort((a, b) => b.coins - a.coins);
+    const ranking = [...stats].map(([c, x]) => ({ me: c === cid, name: x.name, coins: (x.adm ? x.adm.real : x.coins) || 0 })).sort((a, b) => b.coins - a.coins);
     return { code: 200, body: { ranking: ranking.slice(0, 30), coins: e.coins } };
   }
   if (data.action === 'horses') {
@@ -1256,7 +1258,7 @@ function announceCasinoWin(data, out) {
   const amount = b.payout - b.stake;
   if (!Number.isSafeInteger(amount) || amount <= 0) return;
   const id = identities.get(String(data.cid || ''));
-  if (!id) return;
+  if (!id || inAdmin(String(data.cid || ''))) return;
   broadcast('casino-win', {
     roundId: Date.now().toString(36) + '-' + (++casinoRound), // unique même après un redémarrage du serveur
     playerName: id.name,
@@ -1289,7 +1291,7 @@ function handleGive(data) {
     if (amount > e.coins) return fail(402, 'Pas assez de bytes.');
     const target = walletOf(statEntry(to, nameOfCid(to)));
     e.coins -= amount;
-    target.coins += amount;
+    if (target.adm) target.adm.real += amount; else target.coins += amount; // en mode admin, le cadeau va sur le vrai solde
     // trace dans la conversation privée entre les deux personnes
     const k = convKey(cid, to), conv = dms.get(k) || [];
     const msg = { id: nextDmId++, from: { cid, name: nameOfCid(cid) }, to: { cid: to, name: nameOfCid(to) }, text: '🎁 ' + nameOfCid(cid) + ' a donné ' + amount + ' 💾 à ' + nameOfCid(to) + ' !', ts: Date.now() };
@@ -1675,7 +1677,7 @@ function dwAddScore(cid, pts) {
   if (!p || pts <= 0) return;
   p.score += pts;
   const id = identities.get(cid);
-  if (id) { const e = addBytes(cid, id.name, Math.max(1, Math.round(pts / 10))); e.dr = (e.dr || 0) + pts; } // 1 byte pour 10 points // points cumulés au classement « Dessin »
+  if (id) { const e = addBytes(cid, id.name, Math.max(1, Math.round(pts / 10))); if (!inAdmin(cid)) e.dr = (e.dr || 0) + pts; } // 1 byte pour 10 points // points cumulés au classement « Dessin »
 }
 
 function dwTick() {
@@ -2875,6 +2877,36 @@ const server = http.createServer((req, res) => {
       broadcast('clear', {});
       res.writeHead(204);
       res.end();
+    });
+    return;
+  }
+
+  // admin : passer en mode admin / normal (réservé au propriétaire : ADMIN_CODE + cid et key de ton navigateur)
+  // POST /admin/mode { code, cid, key, mode: 'admin' | 'normal' | 'status' } — fermé tant que ADMIN_CODE n'est pas défini sur Render
+  // Mode admin : solde illimité ; ton vrai solde est mis de côté, rien n'apparaît au classement (victoires, scores, bytes, annonces du casino).
+  // Retour en mode normal : tu retrouves exactement ton solde d'avant.
+  if (req.method === 'POST' && url === '/admin/mode') {
+    readJson(req, res, (data) => {
+      if (tooFast(req, 'adminm', 500)) { res.writeHead(429); return res.end(); }
+      const given = Buffer.from(String(data.code || ''));
+      const expected = Buffer.from(ADMIN_CODE);
+      if (!ADMIN_CODE || given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) { res.writeHead(403); return res.end(); }
+      const cid = String(data.cid || '');
+      const id = identities.get(cid);
+      if (!id || id.key !== String(data.key || '')) { res.writeHead(403); return res.end(); }
+      const e = walletOf(statEntry(cid, id.name));
+      const reply = (code, body) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
+      const mode = String(data.mode || 'status');
+      if (mode !== 'status') {
+        if (mode !== 'admin' && mode !== 'normal') return reply(400, { error: 'mode : admin, normal ou status' });
+        const busy = minesGames.has(cid) || bjGames.has(cid) || rrGames.has(cid) || games.size && [...games.values()].some((g) => isActive(g) && g.stake > 0 && g.players.some((p) => p.cid === cid));
+        if (busy) return reply(409, { error: 'Termine ta partie en cours (casino ou pierre-feuille-ciseaux misé) avant de changer de mode.' });
+        if (mode === 'admin' && !e.adm) { e.adm = { real: e.coins }; e.coins = ADMIN_BALANCE; }
+        if (mode === 'normal' && e.adm) { e.coins = e.adm.real; delete e.adm; }
+        saveStatsSoon();
+        pushWallet(cid);
+      }
+      reply(200, { mode: e.adm ? 'admin' : 'normal', coins: e.coins, real: e.adm ? e.adm.real : e.coins });
     });
     return;
   }
