@@ -830,8 +830,6 @@ function pushWallet(cid) { // met à jour le solde affiché sur toutes les pages
   const e = stats.get(cid);
   if (e) for (const [sid, c] of users) if (c === cid) writeSid(sid, 'wallet', { coins: e.coins });
 }
-const ADMIN_BALANCE = 1000000000; // solde affiché en mode admin
-const inAdmin = (cid) => { const x = stats.get(cid); return !!(x && x.adm); }; // mode admin : le vrai solde est rangé dans x.adm.real
 function addBytes(cid, name, n) {
   const e = walletOf(statEntry(cid, name));
   e.coins += n;
@@ -859,7 +857,7 @@ function recordResult(g) {
   if (Date.now() - g.startedAt < 6000) return; // parties « éclair » ignorées (anti-triche)
   // seuls comptent les joueurs dont l'identité a été vérifiée (clé secrète liée à leur cid)
   const verified = g.players.map((p) => { const id = identities.get(p.cid); return !!id && id.key === p.key; });
-  const bump = (seat, kind) => { if (verified[seat] && !inAdmin(g.players[seat].cid)) { const e = statEntry(g.players[seat].cid, g.players[seat].name); e[kind][g.type] = (e[kind][g.type] || 0) + 1; } };
+  const bump = (seat, kind) => { if (verified[seat]) { const e = statEntry(g.players[seat].cid, g.players[seat].name); e[kind][g.type] = (e[kind][g.type] || 0) + 1; } };
   if (g.winner === 'draw') { bump(0, 'd'); bump(1, 'd'); }
   else { bump(g.winner, 'w'); bump(1 - g.winner, 'l'); }
   payGame(g, verified);
@@ -972,7 +970,7 @@ function handleBlockBlast(data) {
     bbRuns.delete(String(data.run));
     const earned = Math.min(100, Math.floor(state.score / 3)); // 1 byte pour 3 points, 100 maximum par partie
     const e = addBytes(cid, id.name, earned);
-    if (!inAdmin(cid) && state.score > e.bb) { e.bb = state.score; saveStatsSoon(); broadcast('leaderboard', leaderboardView()); }
+    if (state.score > e.bb) { e.bb = state.score; saveStatsSoon(); broadcast('leaderboard', leaderboardView()); }
     const rank = [...stats.values()].filter((x) => x.bb > e.bb).length + 1;
     return { code: 200, body: { score: state.score, best: e.bb, rank, earned, coins: e.coins } };
   }
@@ -1053,9 +1051,11 @@ const fbRuns = new Map(); // numéro de partie -> { cid, seed, at }
 
 // Boutique : le serveur est seul juge des prix et des bytes (la monnaie ; impossible de se donner des skins).
 // Pour changer un prix ou ajouter un skin : modifier cette liste (et la liste SKINS du navigateur dans index.html).
-const FLAPPY_SKINS = { classique: 0, golden: 30, neon: 60, galaxy: 100, livreur: 120, feu: 150, glace: 150, diamant: 300, arcenciel: 500 };
-// Multiplicateur de bytes gagnés à Flappy Bird selon le skin équipé (maximum ×2,5). Pour en changer : modifier cette liste.
-const FLAPPY_MULT = { classique: 1, golden: 1.1, neon: 1.2, galaxy: 1.3, livreur: 1.4, feu: 1.5, glace: 1.5, diamant: 2, arcenciel: 2.5 };
+const FLAPPY_SKINS = { classique: 0, golden: 30, neon: 60, galaxy: 100, livreur: 120, feu: 150, glace: 150, diamant: 300, arcenciel: 500,
+  ocean: 220, sakura: 280, toxic: 380, lave: 650, ombre: 800, electrique: 1000, royal: 1500, cyber: 2200, dragon: 3800, cosmos: 7000 };
+// Multiplicateur de bytes gagnés à Flappy Bird selon le skin équipé (maximum ×10). Pour en changer : modifier cette liste.
+const FLAPPY_MULT = { classique: 1, golden: 1.1, neon: 1.2, galaxy: 1.3, livreur: 1.4, feu: 1.5, glace: 1.5, diamant: 2, arcenciel: 2.5,
+  ocean: 1.6, sakura: 1.8, toxic: 2.2, lave: 2.8, ombre: 3.2, electrique: 3.8, royal: 5, cyber: 6.5, dragon: 8, cosmos: 10 };
 const flappyMult = (skin) => FLAPPY_MULT[skin] || 1;
 const isSkin = (id) => Object.prototype.hasOwnProperty.call(FLAPPY_SKINS, id);
 
@@ -1109,7 +1109,7 @@ function handleFlappy(data) {
     const mult = flappyMult(e.skin);                  // multiplicateur du skin équipé
     const earned = Math.round(state.score * mult);    // 1 byte par tuyau passé, multiplié par le skin
     e.coins += earned;
-    if (!inAdmin(cid) && state.score > e.fb) { e.fb = state.score; broadcast('leaderboard', leaderboardView()); }
+    if (state.score > e.fb) { e.fb = state.score; broadcast('leaderboard', leaderboardView()); }
     saveStatsSoon();
     pushWallet(cid);
     const rank = [...stats.values()].filter((x) => (x.fb || 0) > e.fb).length + 1;
@@ -1210,7 +1210,7 @@ function handleCasino(data) {
   };
 
   if (data.action === 'ranking') {
-    const ranking = [...stats].map(([c, x]) => ({ me: c === cid, name: x.name, coins: (x.adm ? x.adm.real : x.coins) || 0 })).sort((a, b) => b.coins - a.coins);
+    const ranking = [...stats].map(([c, x]) => ({ me: c === cid, name: x.name, coins: x.coins || 0 })).sort((a, b) => b.coins - a.coins);
     return { code: 200, body: { ranking: ranking.slice(0, 30), coins: e.coins } };
   }
   if (data.action === 'horses') {
@@ -1258,7 +1258,7 @@ function announceCasinoWin(data, out) {
   const amount = b.payout - b.stake;
   if (!Number.isSafeInteger(amount) || amount <= 0) return;
   const id = identities.get(String(data.cid || ''));
-  if (!id || inAdmin(String(data.cid || ''))) return;
+  if (!id) return;
   broadcast('casino-win', {
     roundId: Date.now().toString(36) + '-' + (++casinoRound), // unique même après un redémarrage du serveur
     playerName: id.name,
@@ -1291,7 +1291,7 @@ function handleGive(data) {
     if (amount > e.coins) return fail(402, 'Pas assez de bytes.');
     const target = walletOf(statEntry(to, nameOfCid(to)));
     e.coins -= amount;
-    if (target.adm) target.adm.real += amount; else target.coins += amount; // en mode admin, le cadeau va sur le vrai solde
+    target.coins += amount;
     // trace dans la conversation privée entre les deux personnes
     const k = convKey(cid, to), conv = dms.get(k) || [];
     const msg = { id: nextDmId++, from: { cid, name: nameOfCid(cid) }, to: { cid: to, name: nameOfCid(to) }, text: '🎁 ' + nameOfCid(cid) + ' a donné ' + amount + ' 💾 à ' + nameOfCid(to) + ' !', ts: Date.now() };
@@ -1677,7 +1677,7 @@ function dwAddScore(cid, pts) {
   if (!p || pts <= 0) return;
   p.score += pts;
   const id = identities.get(cid);
-  if (id) { const e = addBytes(cid, id.name, Math.max(1, Math.round(pts / 10))); if (!inAdmin(cid)) e.dr = (e.dr || 0) + pts; } // 1 byte pour 10 points // points cumulés au classement « Dessin »
+  if (id) { const e = addBytes(cid, id.name, Math.max(1, Math.round(pts / 10))); e.dr = (e.dr || 0) + pts; } // 1 byte pour 10 points // points cumulés au classement « Dessin »
 }
 
 function dwTick() {
@@ -1944,24 +1944,11 @@ const AL = {
     or: { name: 'Veste dorée', color: '#d4a73c', price: 1500 },
   },
   CARS: {
-    citadine: { name: 'Citadine Bolt', price: 0, speed: 30, color: '#3a7bd5' },
-    pickup: { name: 'Pick-up Ranger', price: 0, speed: 33, color: '#8a5a32' },
-    berline: { name: 'Berline Prestige', price: 0, speed: 38, color: '#1f2430' },
-    moto: { name: 'Moto Falco', price: 0, speed: 42, color: '#d9342b' },
-    sport: { name: 'Sportive Vortex', price: 0, speed: 48, color: '#d9342b' },
-    // véhicules 3D détaillés (modèles glTF servis depuis al/models/)
-    scooter: { name: 'Scooter Urbano 125', price: 0, speed: 26, color: '#c9ced6', kind: 'bike' },
-    cross: { name: 'Moto-cross Dune 250', price: 0, speed: 40, color: '#f26a10', kind: 'bike' },
-    cruiser: { name: 'Cruiser Liberty', price: 0, speed: 40, color: '#161616', kind: 'bike' },
-    sportbike: { name: 'Moto Strada RR', price: 0, speed: 58, color: '#1f5fd1', kind: 'bike' },
-    jet: { name: 'Chasseur F-90 Talon', price: 0, speed: 104, color: '#8a9db3', kind: 'jet' },
-    suv: { name: 'SUV Trailmaster', price: 0, speed: 36, color: '#4c5d4a' },
-    supercar: { name: 'Supercar Aurum', price: 0, speed: 56, color: '#f2b705' },
-    police: { name: 'Interceptor de police', price: 0, speed: 44, color: '#ffffff' },
-    ambulance: { name: 'Ambulance', price: 0, speed: 34, color: '#f4f4f2' },
-    van: { name: 'Fourgon utilitaire', price: 0, speed: 34, color: '#e9edf2' },
-    bus: { name: 'Bus urbain', price: 0, speed: 16, color: '#f2c80f' },
-    rue: { name: 'Break familial', price: 0, speed: 24, color: '#6b8e5a' },
+    citadine: { name: 'Citadine Bolt', price: 1800, speed: 30, color: '#3a7bd5' },
+    pickup: { name: 'Pick-up Ranger', price: 5200, speed: 33, color: '#8a5a32' },
+    berline: { name: 'Berline Prestige', price: 9500, speed: 38, color: '#1f2430' },
+    moto: { name: 'Moto Falco', price: 4200, speed: 42, color: '#d9342b' },
+    sport: { name: 'Sportive Vortex', price: 24000, speed: 48, color: '#d9342b' },
   },
   WORK_PAY: 90, WORK_COOLDOWN: 45000, MOTEL_PRICE: 60,
 };
@@ -1976,7 +1963,7 @@ function alProfile(cid, name) {
   for (const [k, v] of Object.entries(AL.START)) if (p[k] === undefined) p[k] = JSON.parse(JSON.stringify(v));
   return p;
 }
-const alView = (p) => ({ cash: p.cash, bank: p.bank, energy: Math.round(p.energy), inv: p.inv, cars: Object.keys(AL.CARS), outfit: p.outfit, owned: Array.isArray(p.owned) ? p.owned : ['bleu'], job: p.job ? { x: p.job.x, z: p.job.z, reward: p.job.reward, deadline: p.job.deadline, kind: p.job.kind || 'colis' } : null, look: Number.isInteger(p.look) ? p.look : 0 });
+const alView = (p) => ({ cash: p.cash, bank: p.bank, energy: Math.round(p.energy), inv: p.inv, cars: p.cars, outfit: p.outfit, owned: Array.isArray(p.owned) ? p.owned : ['bleu'], job: p.job ? { x: p.job.x, z: p.job.z, reward: p.job.reward, deadline: p.job.deadline, kind: p.job.kind || 'colis' } : null, look: Number.isInteger(p.look) ? p.look : 0 });
 const alSlots = (inv) => Object.values(inv).filter((n) => n > 0).length;
 function alAddItem(p, id, n) {
   const have = p.inv[id] || 0;
@@ -2160,11 +2147,10 @@ function handleAL(data) {
     const outfit = AL.OUTFITS[p.outfit] ? AL.OUTFITS[p.outfit].color : '#2f6fd0';
     const prev = live || {};
     const nowS = Date.now();
-    const air = car && AL.CARS[car.m].kind === 'jet'; // l'avion vole plus haut, plus vite et un peu au-delà de la ville
-    const nx = alNum(data.x, air ? -600 : -540, air ? 600 : 540), nz = alNum(data.z, air ? -600 : -540, air ? 680 : 320);
+    const nx = alNum(data.x, -540, 540), nz = alNum(data.z, -540, 320);
     const np = {
-      name: id.name, x: nx, y: alNum(data.y, 0, air ? 300 : 40), z: nz,
-      yaw: alNum(data.yaw, -100, 100), s: alNum(data.s, air ? -120 : -60, air ? 120 : 60), car, outfit, look: Number.isInteger(p.look) ? p.look : 0, emo: Math.max(0, Math.min(39, Math.floor(Number(data.emo) || 0))), at: nowS,
+      name: id.name, x: nx, y: alNum(data.y, 0, 40), z: nz,
+      yaw: alNum(data.yaw, -100, 100), s: alNum(data.s, -60, 60), car, outfit, look: Number.isInteger(p.look) ? p.look : 0, emo: Math.max(0, Math.min(39, Math.floor(Number(data.emo) || 0))), at: nowS,
       hp: prev.hp === undefined ? CB.HP : prev.hp, koUntil: prev.koUntil || 0, protUntil: prev.name ? (prev.protUntil || 0) : nowS + 3000, lastHurt: prev.lastHurt || 0,
       atkAt: prev.atkAt || 0, shotAt: prev.shotAt || 0, dodgeUntil: prev.dodgeUntil || 0, dodgeAt: prev.dodgeAt || 0, bl: (data.bl && !car) ? 1 : 0, ammo: prev.ammo, relUntil: prev.relUntil || 0, relW: prev.relW,
     };
@@ -2330,8 +2316,11 @@ function handleAL(data) {
   if (a === 'buycar') {
     const c = AL.CARS[data.car];
     if (!c) return fail('Modèle inconnu.');
-    // tous les véhicules sont gratuits : rien n'est débité, le modèle est simplement disponible au garage
-    if (!p.cars.includes(data.car)) p.cars.push(data.car);
+    if (p.cars.includes(data.car)) return fail('Tu as déjà ce modèle. Va le chercher au garage.');
+    const total = p.cash + p.bank;
+    if (total < c.price) return fail('Il te manque ' + (c.price - total) + ' $.');
+    const fromCash = Math.min(p.cash, c.price);
+    p.cash -= fromCash; p.bank -= c.price - fromCash; p.cars.push(data.car);
     return done('🚗 Félicitations ! La ' + c.name + ' est à toi. Elle t’attend au garage.');
   }
   return fail('Action inconnue.');
@@ -2790,26 +2779,6 @@ const server = http.createServer((req, res) => {
   }
 
   // American Life : flux temps réel de la ville (positions publiques, pas de secret dedans)
-  const texMatch = req.method === 'GET' && /^\/al\/tex\/([a-z0-9_-]+)\.jpg$/.exec(url); // textures PBR du jeu (CC0, liste blanche de noms)
-  if (texMatch) {
-    const fp = path.join(__dirname, 'al', 'tex', texMatch[1] + '.jpg');
-    fs.stat(fp, (err, st) => {
-      if (err || !st.isFile()) { res.writeHead(404); return res.end('Texture introuvable'); }
-      res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': st.size, 'Cache-Control': 'public, max-age=86400' });
-      fs.createReadStream(fp).pipe(res);
-    });
-    return;
-  }
-  const modelMatch = req.method === 'GET' && /^\/al\/models\/([a-z0-9_-]+)\.glb$/.exec(url); // modèles 3D des véhicules (liste blanche de noms)
-  if (modelMatch) {
-    const fp = path.join(__dirname, 'al', 'models', modelMatch[1] + '.glb');
-    fs.stat(fp, (err, st) => {
-      if (err || !st.isFile()) { res.writeHead(404); return res.end('Modèle introuvable'); }
-      res.writeHead(200, { 'Content-Type': 'model/gltf-binary', 'Content-Length': st.size, 'Cache-Control': 'public, max-age=86400' });
-      fs.createReadStream(fp).pipe(res);
-    });
-    return;
-  }
   if (req.method === 'GET' && url === '/al/stream') {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
     res.write('retry: 2000\n\n');
@@ -2877,36 +2846,6 @@ const server = http.createServer((req, res) => {
       broadcast('clear', {});
       res.writeHead(204);
       res.end();
-    });
-    return;
-  }
-
-  // admin : passer en mode admin / normal (réservé au propriétaire : ADMIN_CODE + cid et key de ton navigateur)
-  // POST /admin/mode { code, cid, key, mode: 'admin' | 'normal' | 'status' } — fermé tant que ADMIN_CODE n'est pas défini sur Render
-  // Mode admin : solde illimité ; ton vrai solde est mis de côté, rien n'apparaît au classement (victoires, scores, bytes, annonces du casino).
-  // Retour en mode normal : tu retrouves exactement ton solde d'avant.
-  if (req.method === 'POST' && url === '/admin/mode') {
-    readJson(req, res, (data) => {
-      if (tooFast(req, 'adminm', 500)) { res.writeHead(429); return res.end(); }
-      const given = Buffer.from(String(data.code || ''));
-      const expected = Buffer.from(ADMIN_CODE);
-      if (!ADMIN_CODE || given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) { res.writeHead(403); return res.end(); }
-      const cid = String(data.cid || '');
-      const id = identities.get(cid);
-      if (!id || id.key !== String(data.key || '')) { res.writeHead(403); return res.end(); }
-      const e = walletOf(statEntry(cid, id.name));
-      const reply = (code, body) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
-      const mode = String(data.mode || 'status');
-      if (mode !== 'status') {
-        if (mode !== 'admin' && mode !== 'normal') return reply(400, { error: 'mode : admin, normal ou status' });
-        const busy = minesGames.has(cid) || bjGames.has(cid) || rrGames.has(cid) || games.size && [...games.values()].some((g) => isActive(g) && g.stake > 0 && g.players.some((p) => p.cid === cid));
-        if (busy) return reply(409, { error: 'Termine ta partie en cours (casino ou pierre-feuille-ciseaux misé) avant de changer de mode.' });
-        if (mode === 'admin' && !e.adm) { e.adm = { real: e.coins }; e.coins = ADMIN_BALANCE; }
-        if (mode === 'normal' && e.adm) { e.coins = e.adm.real; delete e.adm; }
-        saveStatsSoon();
-        pushWallet(cid);
-      }
-      reply(200, { mode: e.adm ? 'admin' : 'normal', coins: e.coins, real: e.adm ? e.adm.real : e.coins });
     });
     return;
   }
