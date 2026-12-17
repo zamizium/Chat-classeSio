@@ -1070,7 +1070,7 @@ function walletOf(e) { // remet d'aplomb la fiche d'un joueur (anciennes fiches 
   if (typeof e.skin !== 'string' || !e.owned.includes(e.skin)) e.skin = 'classique';
   return e;
 }
-const walletView = (e) => ({ coins: e.coins, owned: e.owned, skin: e.skin, best: e.fb, prices: FLAPPY_SKINS, mults: FLAPPY_MULT, admin: !!e.admin });
+const walletView = (e) => ({ coins: e.coins, owned: e.owned, skin: e.skin, best: e.fb, prices: FLAPPY_SKINS, mults: FLAPPY_MULT, admin: !!e.admin, real: e.admin ? e.realCoins || 0 : undefined });
 
 // ---------- Mode admin (secret) ----------
 // Le code n'est JAMAIS dans la page : il est vérifié ici. Définis-le avec la variable d'environnement ADMIN_CODE (sur Render : Environment),
@@ -1117,6 +1117,29 @@ function handleFlappy(data) {
     e.coins = ADMIN_COINS;
     saveStatsSoon(); pushWallet(cid);
     return { code: 200, body: walletView(e) };
+  }
+
+  if (data.action === 'adminmoney') { // outils admin : voler, se donner, se retirer (sur ton VRAI solde, celui d'avant le mode admin)
+    if (!e.admin) return { code: 403, body: { error: 'Réservé à l’admin.' } };
+    const amount = data.amount, op = String(data.op || '');
+    if (!Number.isInteger(amount) || amount < 1 || amount > 1e12) return { code: 400, body: { error: 'Montant invalide.' } };
+    e.realCoins = e.realCoins || 0;
+    let note = '';
+    if (op === 'self_add') { e.realCoins += amount; note = '+' + amount + ' sur ton vrai solde.'; }
+    else if (op === 'self_sub') { const n = Math.min(amount, e.realCoins); e.realCoins -= n; note = '−' + n + ' sur ton vrai solde.'; }
+    else if (op === 'steal') {
+      const to = String(data.to || '');
+      if (!identities.has(to) || to === cid) return { code: 404, body: { error: 'Personne introuvable.' } };
+      const t = walletOf(statEntry(to, nameOfCid(to)));
+      const have = t.admin ? t.realCoins || 0 : t.coins;
+      const n = Math.min(amount, have);
+      if (t.admin) t.realCoins -= n; else t.coins -= n;
+      e.realCoins += n;
+      note = 'Volé ' + n + ' 💾 à ' + nameOfCid(to) + ' (ajoutés à ton vrai solde).';
+      pushWallet(to);
+    } else return { code: 400, body: { error: 'Action inconnue.' } };
+    saveStatsSoon(); pushWallet(cid);
+    return { code: 200, body: { ...walletView(e), note } };
   }
 
   if (data.action === 'start') {

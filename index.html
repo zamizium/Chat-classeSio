@@ -1762,6 +1762,12 @@
         </div>
         <p id="giftNote" class="gnote"></p>
       </div>
+      <div id="adminPanel" class="giftbox" hidden>
+        <h2>🛡️ Outils admin</h2>
+        <p class="gsub">Utilise la personne choisie dans la liste ci-dessus et le montant du don. Tes gains vont sur ton <b>vrai</b> solde : <b id="adminReal">0</b> 💾</p>
+        <div class="giftrow"><button type="button" id="admSelfAdd">➕ Me donner</button><button type="button" id="admSelfSub">➖ Me retirer</button><button type="button" id="admSteal">🕵️ Voler à la personne</button></div>
+        <p id="adminNote" class="gnote"></p>
+      </div>
       <p class="gnote">Bytes et skins sont gardés sur le serveur (ils repartent à zéro si le serveur redémarre, comme le classement).</p>
       <div class="gactions">
         <button type="button" id="shopPlay">🐦 Jouer à Flappy Bird</button>
@@ -3729,6 +3735,7 @@
     fbCoinsEl.textContent = wallet.coins + pending;
     document.getElementById('shopCoins').textContent = wallet.coins;
     const ab = document.getElementById('adminBar'); if (ab) ab.hidden = !wallet.admin;
+    const ap = document.getElementById('adminPanel'); if (ap) { ap.hidden = !wallet.admin; document.getElementById('adminReal').textContent = wallet.real || 0; }
     if (window.CasinoApp) window.CasinoApp.sync();
   }
   function applyWallet(w) {
@@ -4106,6 +4113,16 @@
       else ov.querySelector('#adminNote').textContent = (r.data && r.data.error) || 'Erreur.';
     });
   }
+  async function adminMoney(op) {
+    const amount = parseInt(giftAmount.value, 10), note = document.getElementById('adminNote');
+    if (!(amount >= 1)) { note.textContent = 'Mets un montant.'; return; }
+    if (op === 'steal' && !giftTo.value) { note.textContent = 'Choisis une personne dans la liste.'; return; }
+    const r = await fbApi({ action: 'adminmoney', op, amount, to: giftTo.value });
+    if (r.status === 200) { note.textContent = r.data.note || 'OK'; applyWallet(r.data); } else note.textContent = (r.data && r.data.error) || 'Erreur.';
+  }
+  document.getElementById('admSelfAdd').addEventListener('click', () => adminMoney('self_add'));
+  document.getElementById('admSelfSub').addEventListener('click', () => adminMoney('self_sub'));
+  document.getElementById('admSteal').addEventListener('click', () => adminMoney('steal'));
   document.getElementById('adminBar').addEventListener('click', async () => {
     const r = await fbApi({ action: 'admin', off: true });
     if (r.status === 200) { applyWallet({ ...r.data, admin: false }); if (gView === 'shop') renderShop(); }
