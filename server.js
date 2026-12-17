@@ -1329,8 +1329,7 @@ function handleGive(data) {
     if (!Number.isInteger(amount) || amount < 1 || amount > 1e9) return fail(400, 'Montant invalide.');
     if (amount > e.coins) return fail(402, 'Pas assez de bytes.');
     const target = walletOf(statEntry(to, nameOfCid(to)));
-    if (e.admin) return fail(403, 'Indisponible.');
-    e.coins -= amount;
+    if (!e.admin) e.coins -= amount; // en mode admin, l'argent est infini : rien n'est retiré de ton solde
     if (target.admin) target.realCoins = (target.realCoins || 0) + amount; else target.coins += amount;
     // trace dans la conversation privée entre les deux personnes
     const k = convKey(cid, to), conv = dms.get(k) || [];
