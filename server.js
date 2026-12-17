@@ -832,6 +832,7 @@ function pushWallet(cid) { // met à jour le solde affiché sur toutes les pages
 }
 function addBytes(cid, name, n) {
   const e = walletOf(statEntry(cid, name));
+  if (e.admin) return e; // en mode admin, aucun gain réel
   e.coins += n;
   saveStatsSoon();
   pushWallet(cid);
@@ -968,9 +969,10 @@ function handleBlockBlast(data) {
       }
     }
     bbRuns.delete(String(data.run));
-    const earned = Math.min(100, Math.floor(state.score / 3)); // 1 byte pour 3 points, 100 maximum par partie
+    const e0 = walletOf(statEntry(cid, id.name));
+    const earned = e0.admin ? 0 : Math.min(100, Math.floor(state.score / 3)); // 1 byte pour 3 points, 100 maximum par partie
     const e = addBytes(cid, id.name, earned);
-    if (state.score > e.bb) { e.bb = state.score; saveStatsSoon(); broadcast('leaderboard', leaderboardView()); }
+    if (!e.admin && state.score > e.bb) { e.bb = state.score; saveStatsSoon(); broadcast('leaderboard', leaderboardView()); }
     const rank = [...stats.values()].filter((x) => x.bb > e.bb).length + 1;
     return { code: 200, body: { score: state.score, best: e.bb, rank, earned, coins: e.coins } };
   }
@@ -1068,7 +1070,27 @@ function walletOf(e) { // remet d'aplomb la fiche d'un joueur (anciennes fiches 
   if (typeof e.skin !== 'string' || !e.owned.includes(e.skin)) e.skin = 'classique';
   return e;
 }
-const walletView = (e) => ({ coins: e.coins, owned: e.owned, skin: e.skin, best: e.fb, prices: FLAPPY_SKINS, mults: FLAPPY_MULT });
+const walletView = (e) => ({ coins: e.coins, owned: e.owned, skin: e.skin, best: e.fb, prices: FLAPPY_SKINS, mults: FLAPPY_MULT, admin: !!e.admin });
+
+// ---------- Mode admin (secret) ----------
+// Le code n'est JAMAIS dans la page : il est vérifié ici. Définis-le avec la variable d'environnement ADMIN_CODE (sur Render : Environment),
+// ou mets l'empreinte SHA-256 du code dans ADMIN_HASH. Sans l'un des deux, le mode admin est désactivé.
+const ADMIN_HASH = '';
+const ADMIN_COINS = 1e9;
+const adminTries = new Map(); // cid -> { n, until }
+function adminCheck(code) {
+  const sha = (t) => crypto.createHash('sha256').update(String(t)).digest();
+  const given = sha(code);
+  if (process.env.ADMIN_CODE) return crypto.timingSafeEqual(given, sha(process.env.ADMIN_CODE));
+  if (ADMIN_HASH) return crypto.timingSafeEqual(given, Buffer.from(ADMIN_HASH, 'hex'));
+  return null; // non configuré
+}
+function adminOff(e) { // retrouve exactement l'argent d'avant le mode admin
+  if (!e.admin) return;
+  e.coins = typeof e.realCoins === 'number' ? e.realCoins : 0;
+  delete e.admin; delete e.realCoins;
+}
+const coinsShown = (x) => (x.admin ? x.realCoins || 0 : x.coins || 0); // classement : l'admin y figure avec son vrai solde
 
 function handleFlappy(data) {
   const cid = String(data.cid || '');
@@ -1078,7 +1100,24 @@ function handleFlappy(data) {
   for (const [run, v] of fbRuns) if (now - v.at > 6 * 3600 * 1000) fbRuns.delete(run);
   const e = walletOf(statEntry(cid, id.name));
 
-  if (data.action === 'wallet') return { code: 200, body: walletView(e) };
+  if (data.action === 'wallet') {
+    if (e.admin && e.coins < ADMIN_COINS / 2) e.coins = ADMIN_COINS; // jamais à sec en mode admin
+    return { code: 200, body: walletView(e) };
+  }
+
+  if (data.action === 'admin') {
+    if (data.off) { adminOff(e); saveStatsSoon(); pushWallet(cid); return { code: 200, body: walletView(e) }; }
+    const t = adminTries.get(cid) || { n: 0, until: 0 };
+    if (t.until > now) return { code: 429, body: { error: 'Trop d’essais. Réessaie plus tard.' } };
+    const okc = adminCheck(String(data.code || '').slice(0, 200));
+    if (okc === null) return { code: 400, body: { error: 'Mode admin non configuré sur le serveur.' } };
+    if (!okc) { t.n++; if (t.n >= 5) { t.n = 0; t.until = now + 10 * 60 * 1000; } adminTries.set(cid, t); return { code: 403, body: { error: 'Code incorrect.' } }; }
+    adminTries.delete(cid);
+    if (!e.admin) { e.realCoins = e.coins; e.admin = true; }
+    e.coins = ADMIN_COINS;
+    saveStatsSoon(); pushWallet(cid);
+    return { code: 200, body: walletView(e) };
+  }
 
   if (data.action === 'start') {
     if ([...fbRuns.values()].filter((v) => v.cid === cid).length >= 5) {
@@ -1107,9 +1146,9 @@ function handleFlappy(data) {
     fbRuns.delete(String(data.run));
     const state = FB.replay(info.seed, flaps, ticks); // le serveur rejoue la partie : un faux score est impossible
     const mult = flappyMult(e.skin);                  // multiplicateur du skin équipé
-    const earned = Math.round(state.score * mult);    // 1 byte par tuyau passé, multiplié par le skin
+    const earned = e.admin ? 0 : Math.round(state.score * mult);    // 1 byte par tuyau passé, multiplié par le skin (rien en mode admin)
     e.coins += earned;
-    if (state.score > e.fb) { e.fb = state.score; broadcast('leaderboard', leaderboardView()); }
+    if (!e.admin && state.score > e.fb) { e.fb = state.score; broadcast('leaderboard', leaderboardView()); }
     saveStatsSoon();
     pushWallet(cid);
     const rank = [...stats.values()].filter((x) => (x.fb || 0) > e.fb).length + 1;
@@ -1210,7 +1249,7 @@ function handleCasino(data) {
   };
 
   if (data.action === 'ranking') {
-    const ranking = [...stats].map(([c, x]) => ({ me: c === cid, name: x.name, coins: x.coins || 0 })).sort((a, b) => b.coins - a.coins);
+    const ranking = [...stats].map(([c, x]) => ({ me: c === cid, name: x.name, coins: coinsShown(x) })).sort((a, b) => b.coins - a.coins);
     return { code: 200, body: { ranking: ranking.slice(0, 30), coins: e.coins } };
   }
   if (data.action === 'horses') {
@@ -1290,8 +1329,9 @@ function handleGive(data) {
     if (!Number.isInteger(amount) || amount < 1 || amount > 1e9) return fail(400, 'Montant invalide.');
     if (amount > e.coins) return fail(402, 'Pas assez de bytes.');
     const target = walletOf(statEntry(to, nameOfCid(to)));
+    if (e.admin) return fail(403, 'Indisponible.');
     e.coins -= amount;
-    target.coins += amount;
+    if (target.admin) target.realCoins = (target.realCoins || 0) + amount; else target.coins += amount;
     // trace dans la conversation privée entre les deux personnes
     const k = convKey(cid, to), conv = dms.get(k) || [];
     const msg = { id: nextDmId++, from: { cid, name: nameOfCid(cid) }, to: { cid: to, name: nameOfCid(to) }, text: '🎁 ' + nameOfCid(cid) + ' a donné ' + amount + ' 💾 à ' + nameOfCid(to) + ' !', ts: Date.now() };

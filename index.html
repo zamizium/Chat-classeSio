@@ -3727,6 +3727,7 @@
     gShopBtn.title = 'Boutique de skins';
     fbCoinsEl.textContent = wallet.coins + pending;
     document.getElementById('shopCoins').textContent = wallet.coins;
+    const ab = document.getElementById('adminBar'); if (ab) ab.hidden = !wallet.admin;
     if (window.CasinoApp) window.CasinoApp.sync();
   }
   function applyWallet(w) {
@@ -4082,6 +4083,38 @@
       grid.append(card);
     });
   }
+  // ----- mode admin : accessible seulement par 5 appuis rapides sur le titre de la boutique, ou Alt+Maj+A. Le code est vérifié par le serveur. -----
+  const adminBar = document.createElement('div');
+  adminBar.id = 'adminBar'; adminBar.hidden = true;
+  adminBar.innerHTML = '<span>🛡️ Admin</span><button type="button" id="adminOff">Quitter</button>';
+  document.body.appendChild(adminBar);
+  const adminStyle = document.createElement('style');
+  adminStyle.textContent = '#adminBar{position:fixed;left:12px;bottom:12px;z-index:60;display:flex;align-items:center;gap:8px;padding:6px 8px 6px 12px;font-size:13px;font-weight:800;color:#0e1320;background:#ffd54a;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.4)}#adminBar button{padding:3px 10px;font-size:12px;border-radius:99px}#adminOv{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:rgba(5,8,18,.7)}#adminOv form{display:flex;flex-direction:column;gap:10px;width:min(320px,90vw);padding:18px;background:#161e36;border:1px solid #2c3a63;border-radius:16px}#adminOv input{padding:10px 12px;font:inherit;color:#fff;background:#1d2640;border:1px solid #2c3a63;border-radius:10px}#adminOv .adnote{min-height:1.2em;font-size:12px;color:#ff9b9b}';
+  document.head.appendChild(adminStyle);
+  function openAdmin() {
+    if (document.getElementById('adminOv')) return;
+    const ov = document.createElement('div'); ov.id = 'adminOv';
+    ov.innerHTML = '<form autocomplete="off"><strong>Accès</strong><input type="password" id="adminCode" autocomplete="off" aria-label="Code"><div class="adnote" id="adminNote"></div><div style="display:flex;gap:8px"><button type="submit">Valider</button><button type="button" class="plain" id="adminCancel">Annuler</button></div></form>';
+    document.body.appendChild(ov);
+    const inp = ov.querySelector('#adminCode'); inp.focus();
+    const close = () => ov.remove();
+    ov.querySelector('#adminCancel').addEventListener('click', close);
+    ov.addEventListener('mousedown', (e) => { if (e.target === ov) close(); });
+    ov.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') close(); });
+    ov.querySelector('form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const r = await fbApi({ action: 'admin', code: inp.value });
+      inp.value = '';
+      if (r.status === 200) { applyWallet(r.data); close(); if (gView === 'shop') renderShop(); }
+      else ov.querySelector('#adminNote').textContent = (r.data && r.data.error) || 'Erreur.';
+    });
+  }
+  document.getElementById('adminOff').addEventListener('click', async () => {
+    const r = await fbApi({ action: 'admin', off: true });
+    if (r.status === 200) { applyWallet({ ...r.data, admin: false }); if (gView === 'shop') renderShop(); }
+  });
+  (() => { let n = 0, t = 0; document.querySelector('#gShop .shophead h2').addEventListener('click', () => { const now = Date.now(); n = now - t < 700 ? n + 1 : 1; t = now; if (n >= 5) { n = 0; openAdmin(); } }); })();
+  addEventListener('keydown', (e) => { if (e.altKey && e.shiftKey && e.code === 'KeyA') { e.preventDefault(); openAdmin(); } });
   document.getElementById('shopSort').addEventListener('change', (e) => { shopSort = e.target.value; renderShop(); });
   async function shopAct(action, sk, btn) {
     btn.disabled = true;
