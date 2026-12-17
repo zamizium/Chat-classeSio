@@ -1588,6 +1588,7 @@
     <button type="button" class="dock-app" data-app="city" aria-label="American Life" title="American Life"><span>🏙</span><small>Ville</small></button>
     <button type="button" class="dock-app" data-app="wheel" aria-label="Roue des gages" title="Roue des gages"><span>🎡</span><small>Roue</small></button>
     <button type="button" class="dock-app" data-app="omega" aria-label="Plan OMÉGA (privé)" title="Plan OMÉGA (privé)"><span>Ω</span><small>Oméga</small></button>
+    <button type="button" class="dock-app" id="adminBar" hidden aria-label="Quitter le mode admin" title="Mode admin actif : clique pour quitter"><span>🛡️</span><small>Quitter</small></button>
     <div class="dock-spacer"></div>
     <button type="button" class="dock-app dock-settings" data-app="settings" aria-label="Personnalisation" title="Personnalisation"><span>⚙</span><small>Réglages</small></button>
   </aside>
@@ -4084,12 +4085,8 @@
     });
   }
   // ----- mode admin : accessible seulement par 5 appuis rapides sur le titre de la boutique, ou Alt+Maj+A. Le code est vérifié par le serveur. -----
-  const adminBar = document.createElement('div');
-  adminBar.id = 'adminBar'; adminBar.hidden = true;
-  adminBar.innerHTML = '<span>🛡️ Admin</span><button type="button" id="adminOff">Quitter</button>';
-  document.body.appendChild(adminBar);
   const adminStyle = document.createElement('style');
-  adminStyle.textContent = '#adminBar{position:fixed;left:12px;bottom:12px;z-index:60;display:flex;align-items:center;gap:8px;padding:6px 8px 6px 12px;font-size:13px;font-weight:800;color:#0e1320;background:#ffd54a;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.4)}#adminBar button{padding:3px 10px;font-size:12px;border-radius:99px}#adminOv{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:rgba(5,8,18,.7)}#adminOv form{display:flex;flex-direction:column;gap:10px;width:min(320px,90vw);padding:18px;background:#161e36;border:1px solid #2c3a63;border-radius:16px}#adminOv input{padding:10px 12px;font:inherit;color:#fff;background:#1d2640;border:1px solid #2c3a63;border-radius:10px}#adminOv .adnote{min-height:1.2em;font-size:12px;color:#ff9b9b}';
+  adminStyle.textContent = '#adminBar[hidden]{display:none}#adminBar:not([hidden]){color:#ffd54a;background:rgba(255,213,74,.12);border-color:rgba(255,213,74,.35)}#adminOv{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:rgba(5,8,18,.7)}#adminOv form{display:flex;flex-direction:column;gap:10px;width:min(320px,90vw);padding:18px;background:#161e36;border:1px solid #2c3a63;border-radius:16px}#adminOv input{padding:10px 12px;font:inherit;color:#fff;background:#1d2640;border:1px solid #2c3a63;border-radius:10px}#adminOv .adnote{min-height:1.2em;font-size:12px;color:#ff9b9b}';
   document.head.appendChild(adminStyle);
   function openAdmin() {
     if (document.getElementById('adminOv')) return;
@@ -4109,7 +4106,7 @@
       else ov.querySelector('#adminNote').textContent = (r.data && r.data.error) || 'Erreur.';
     });
   }
-  document.getElementById('adminOff').addEventListener('click', async () => {
+  document.getElementById('adminBar').addEventListener('click', async () => {
     const r = await fbApi({ action: 'admin', off: true });
     if (r.status === 200) { applyWallet({ ...r.data, admin: false }); if (gView === 'shop') renderShop(); }
   });

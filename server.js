@@ -1075,7 +1075,7 @@ const walletView = (e) => ({ coins: e.coins, owned: e.owned, skin: e.skin, best:
 // ---------- Mode admin (secret) ----------
 // Le code n'est JAMAIS dans la page : il est vérifié ici. Définis-le avec la variable d'environnement ADMIN_CODE (sur Render : Environment),
 // ou mets l'empreinte SHA-256 du code dans ADMIN_HASH. Sans l'un des deux, le mode admin est désactivé.
-const ADMIN_HASH = '';
+const ADMIN_HASH = '40771a76e8746afe558b09bacb9191e701500b91ebd112cd527a3183341657c0';
 const ADMIN_COINS = 1e9;
 const adminTries = new Map(); // cid -> { n, until }
 function adminCheck(code) {
