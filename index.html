@@ -590,6 +590,7 @@
   .roulette-chip { width:43px; height:43px; padding:0; border:3px dashed #d9d9d9; border-radius:50%; background:#243149; color:#fff; font-size:10px; font-weight:900; }
   .roulette-chip:nth-child(2) { background:#8b2c3b; } .roulette-chip:nth-child(3) { background:#23664e; } .roulette-chip:nth-child(4) { background:#284b9b; } .roulette-chip:nth-child(5) { background:#9a6b22; }
   .roulette-chip.selected { outline:2px solid #f1d28d; outline-offset:3px; }
+  .roulette-custom { display:flex; gap:7px; margin:-2px 0 12px; } .roulette-custom input { flex:1; min-width:0; padding:9px 11px; border:1px solid #3c4961; border-radius:8px; background:#101827; color:#f5e1b5; font-size:13px; font-weight:700; } .roulette-custom input:focus { outline:2px solid #f1d28d; } .roulette-custom button { padding:0 14px; border:1px solid #3c4961; border-radius:8px; background:#26334a; color:#e8c986; font-weight:800; cursor:pointer; }
   .roulette-bet-grid { display:grid; grid-template-columns:36px 1fr; gap:5px; }
   .bet-zero { grid-row:1 / span 3; grid-column:1; min-height:35px; border-radius:6px; background:#187a4d; color:#fff; font-weight:900; }
   .roulette-numbers { grid-column:2; display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:3px; }
@@ -1904,6 +1905,7 @@
               <button type="button" data-chip="50" class="roulette-chip">50 💾</button>
               <button type="button" data-chip="100" class="roulette-chip">100 💾</button>
             </div>
+            <div class="roulette-custom"><input id="rouletteCustom" type="number" min="1" step="1" inputmode="numeric" placeholder="Montant libre (ex : 2500)" aria-label="Montant libre"><button type="button" id="rouletteMax">Tout</button></div>
             <div class="roulette-bet-grid" id="rouletteBetGrid">
               <button type="button" class="bet-zero" data-bet="number:0">0</button>
               <div class="roulette-numbers" id="rouletteNumbers"></div>
@@ -5807,7 +5809,8 @@
     const parts = key.split(':');
     const type = parts[0];
     const value = parts.length > 1 ? Number(parts[1]) : null;
-    const stake = cents(selectedChip);
+    const custom = Math.floor(Number($('rouletteCustom').value));
+    const stake = custom >= 1 ? custom : cents(selectedChip);
     const total = getRouletteTotal();
     if (total + stake > balance()) {
       showFeedback('rouletteFeedback', 'Solde insuffisant : réduis tes mises.', true);
@@ -6598,8 +6601,14 @@
       const button = event.target.closest('[data-chip]');
       if (!button) return;
       selectedChip = Number(button.dataset.chip);
+      $('rouletteCustom').value = '';
       document.querySelectorAll('[data-chip]').forEach((chip) => chip.classList.toggle('selected', chip === button));
     });
+    $('rouletteCustom').addEventListener('input', () => {
+      const on = Math.floor(Number($('rouletteCustom').value)) >= 1;
+      document.querySelectorAll('[data-chip]').forEach((chip) => chip.classList.toggle('selected', !on && Number(chip.dataset.chip) === selectedChip));
+    });
+    $('rouletteMax').addEventListener('click', () => { const rest = Math.max(0, balance() - getRouletteTotal()); $('rouletteCustom').value = rest || ''; $('rouletteCustom').dispatchEvent(new Event('input')); });
     $('rouletteBetGrid').addEventListener('click', (event) => {
       const button = event.target.closest('[data-bet]');
       if (button) addRouletteBet(button.dataset.bet);

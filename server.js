@@ -1286,11 +1286,11 @@ function handleCasino(data) {
   }
   if (data.action === 'roulette') {
     const bets = data.bets;
-    const valid = (b) => b && isStake(b.stake) && (b.type === 'number' ? Number.isInteger(b.value) && b.value >= 0 && b.value <= 36
+    const valid = (b) => b && Number.isSafeInteger(b.stake) && b.stake >= 1 && b.stake <= 1e12 && (b.type === 'number' ? Number.isInteger(b.value) && b.value >= 0 && b.value <= 36
       : b.type === 'dozen' ? [1, 2, 3].includes(b.value) : ['red', 'black', 'even', 'odd', 'low', 'high'].includes(b.type));
     if (!Array.isArray(bets) || !bets.length || bets.length > 100 || !bets.every(valid)) return refuse('Mises invalides.');
     const stake = bets.reduce((a, b) => a + b.stake, 0);
-    if (stake > e.coins) return refuse('Pas assez de bytes.');
+    if (!Number.isSafeInteger(stake * 36) || stake > e.coins) return refuse('Pas assez de bytes.');
     const result = crypto.randomInt(37);
     return play(stake, bets.reduce((a, b) => a + b.stake * rouletteMultiplier(b.type, b.value, result), 0), { result });
   }
